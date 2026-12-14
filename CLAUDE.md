@@ -13,3 +13,6 @@ Design system + Rust crate for all of the owner's Ratatui TUIs. The docs in `doc
 - Standard keys in `keys.rs` are a contract across apps: don't change a meaning without an ADR and updating `docs/keys.md` + `docs/adoption.md`.
 - Status always has a symbol as well as a color (works with `NO_COLOR`).
 - When building or changing one of the owner's TUIs, follow `docs/adoption.md`.
+
+## Releases
+Apps pin a git tag (`docs/adr/0004-git-dependency-with-tags.md`). To release: bump `version` in the workspace `Cargo.toml`, add a `CHANGELOG.md` entry (what apps must change), commit, tag `vX.Y.Z`, push the commit and the tag. Before 1.0 a breaking change is a minor bump.

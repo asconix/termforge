@@ -1,0 +1,12 @@
+# Changelog
+
+Releases are git tags (`vX.Y.Z`); apps pin one ([ADR 0004](docs/adr/0004-git-dependency-with-tags.md)). Before 1.0 a minor release may need changes in apps: each entry says which.
+
+## v0.1.0 (2026-12-14)
+
+First release.
+
+- `Theme`: Kvile roles for Natt, Skumring, Dag and Kontrast in truecolor, ANSI and no color; `Theme::detect`, `Theme::on` for text on a colored ground.
+- `keys`: the standard key map, `expand` for Esc read as Alt, the help sections.
+- `layout` and `widgets`: frame, header (the status gives way to the views on narrow screens), footer, panels (`panel_dense` without padding), scrollbar, search bar, scrollable two-column `Help`, `confirm`, `Toast`, empty, loading and error states, too-small screen.
+- Gallery app with every element.

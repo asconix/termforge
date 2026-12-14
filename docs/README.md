@@ -6,3 +6,4 @@
 - [layout.md](layout.md): frame, panels, overlays, lists, text
 - [adoption.md](adoption.md): moving an existing app over, with a checklist
 - [adr/](adr/): decisions and why
+- [../CHANGELOG.md](../CHANGELOG.md): releases, and what an app must change to move to one

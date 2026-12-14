@@ -16,13 +16,21 @@ cargo run -p gallery        # every element, live. T: variant, c: color depth, ?
 | `crates/termforge` | The library: `Theme` (Kvile roles), `keys` (standard key map), `layout`, `widgets`, `symbols` |
 | `crates/gallery` | A demo app that shows every element in every variant and color depth |
 | `tools/gen-palette.mjs` | Generates `palette.rs` from Kvile's `dist/tokens.json` |
+| [`CHANGELOG.md`](CHANGELOG.md) | Releases (git tags) and what apps must change for each |
 
 ## Using it
 
 ```toml
+# Cargo.toml: pinned to a release tag (see CHANGELOG.md)
 [dependencies]
-termforge = { path = "../termforge/crates/termforge" }
+termforge = { git = "ssh://git@github.com/asconix/termforge.git", tag = "v0.1.0" }
+
+# .cargo/config.toml: fetch the private repository with git's own SSH setup
+[net]
+git-fetch-with-cli = true
 ```
+
+termforge is private and not on crates.io. Building an app needs SSH access to this repository; CI uses a read-only deploy key ([ADR 0004](docs/adr/0004-git-dependency-with-tags.md), [adoption.md](docs/adoption.md#building-in-ci)).
 
 ```rust
 use termforge::{Theme, keys::{self, Action}, layout, widgets};
@@ -46,4 +54,4 @@ The gallery (`crates/gallery/src/main.rs`) is the reference implementation: copy
 
 ## Status
 
-First version, built 2026-12-14. Ratatui 0.30. [docs/adoption.md](docs/adoption.md) explains how to move an app over.
+First version, built 2026-12-14. Ratatui 0.30. Released as tags; see [CHANGELOG.md](CHANGELOG.md). [docs/adoption.md](docs/adoption.md) explains how to move an app over.

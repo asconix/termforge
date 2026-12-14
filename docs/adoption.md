@@ -2,7 +2,7 @@
 
 ## Steps
 
-1. Add the dependency: `termforge = { path = "../termforge/crates/termforge" }` (or a git dependency).
+1. Add the dependency, pinned to the latest tag ([ADR 0004](adr/0004-git-dependency-with-tags.md)): `termforge = { git = "ssh://git@github.com/asconix/termforge.git", tag = "v0.1.0" }`. Add `.cargo/config.toml` with `[net]` `git-fetch-with-cli = true`, and in CI an SSH agent step with the `TERMFORGE_DEPLOY_KEY` secret (see [Building in CI](#building-in-ci)).
 2. Create the theme once: `let theme = Theme::detect();` then apply `--theme`/`--color` flags on top. Keep it in the app state.
 3. Replace every `Color::...` with a role (`theme.err`, `theme.muted()`, ...). See [color.md](color.md).
 4. Replace the frame: `layout::frame`, `widgets::header`, `widgets::footer`, `widgets::panel`.
@@ -10,6 +10,24 @@
 6. Add a help section (`&[Section]`) with the app's keys; keep a `widgets::Help` in the app state, route keys to `Help::on_key` while it is open and draw it last with `Help::render`. Keep descriptions short (about 20 characters).
 7. Give every data panel empty, loading and error states.
 8. Run the app in all four variants and in `TERMFORGE_COLOR=ansi` and `NO_COLOR=1`.
+
+## Building in CI
+
+termforge is private, so a CI job needs its read-only deploy key. Once per app repository: `gh secret set TERMFORGE_DEPLOY_KEY -R asconix/APP < termforge_deploy_key` (the private key; its public half is the deploy key on `asconix/termforge`). Then, in every job that runs Cargo, before the first Cargo command:
+
+```yaml
+      - uses: webfactory/ssh-agent@v0.9
+        with:
+          ssh-private-key: ${{ secrets.TERMFORGE_DEPLOY_KEY }}
+```
+
+## Updating termforge in an app
+
+1. Read [CHANGELOG.md](../CHANGELOG.md) from the app's tag to the new one.
+2. Set the new tag in the app's `Cargo.toml`, then `cargo update -p termforge`.
+3. Make the changes the changelog asks for, and run the app through the checklist below.
+
+To try an unreleased termforge change in an app, patch the dependency to a local checkout in the app's uncommitted `.cargo/config.toml` (ADR 0004), never in `Cargo.toml`.
 
 ## Lessons from migrations
 
