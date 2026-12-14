@@ -16,6 +16,10 @@
 - Pick app keys from the letters the standard map leaves free; write the old → new table in the app's own ADR.
 - Old tests that assert on key names or rendered text need the new keys; tests that compare colors should take them from `Theme::default()` (Natt, truecolor), not hardcode them.
 - An app whose layout is counted to fit 80 columns can use `panel_dense` and a lower minimum size; say so in its docs.
+- A large app with many drawing functions doesn't need a theme parameter everywhere: set a thread-local `Theme` at the start of `draw` and read it in a small `theme` module of style functions. Tests then draw in the default theme on their own thread.
+- Typing modes (prompts, text fields) take every printable key: check for them before `?`, `T`, digits and `[ ]`.
+- Keep an app's old letter keys for its views when they don't clash; add the numbers beside them.
+- A long right-hand header status gives way to the views on narrow screens; put the most useful figure first.
 
 ## Checklist
 

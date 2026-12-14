@@ -54,20 +54,25 @@ pub fn header(f: &mut Frame, area: Rect, theme: &Theme, app: &str, views: &[&str
     if line.width() > room {
         line = tabs(true);
     }
+    // The views come first: when even their numbers don't fit beside the
+    // status, the status gives way.
+    let show_right = line.width() <= room;
     f.render_widget(
         Paragraph::new(line),
         Rect {
-            width: room as u16,
+            width: if show_right { room as u16 } else { area.width },
             ..area
         },
     );
-    f.render_widget(
-        Paragraph::new(right.alignment(Alignment::Right)),
-        Rect {
-            width: area.width.saturating_sub(1),
-            ..area
-        },
-    );
+    if show_right {
+        f.render_widget(
+            Paragraph::new(right.alignment(Alignment::Right)),
+            Rect {
+                width: area.width.saturating_sub(1),
+                ..area
+            },
+        );
+    }
 }
 
 /// Footer hints that fit in `width` columns; the rest are dropped from the end,

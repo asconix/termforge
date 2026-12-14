@@ -10,7 +10,7 @@
  j k move  Space mark  / search  Tab panel                      ? help  q quit   ← footer, 1 row, surface
 ```
 
-- **Header:** app name (bold), `│`, numbered views (active one in accent), and a right-aligned status: connection or run state, then anything global, separated by ` · `. On narrow screens inactive views shrink to their numbers.
+- **Header:** app name (bold), `│`, numbered views (active one in accent), and a right-aligned status: connection or run state, then anything global, separated by ` · `. On narrow screens inactive views shrink to their numbers; if even that does not fit, the status is hidden (the views are how you get around, so they win).
 - **Footer:** hints for the focused view on the left, most important first (they drop from the end when space runs out). `? help  q quit` is always on the right. While searching, the search bar replaces the footer.
 - **Body:** panels. Never draw outside the frame except overlays.
 - `termforge::layout::frame(area)` gives the three rects.
