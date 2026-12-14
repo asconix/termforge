@@ -16,7 +16,7 @@
 termforge is private, so a CI job needs its read-only deploy key. Once per app repository: `gh secret set TERMFORGE_DEPLOY_KEY -R asconix/APP < termforge_deploy_key` (the private key; its public half is the deploy key on `asconix/termforge`). Then, in every job that runs Cargo, before the first Cargo command:
 
 ```yaml
-      - uses: webfactory/ssh-agent@v0.9
+      - uses: webfactory/ssh-agent@v0.10.0
         with:
           ssh-private-key: ${{ secrets.TERMFORGE_DEPLOY_KEY }}
 ```
@@ -38,6 +38,8 @@ To try an unreleased termforge change in an app, patch the dependency to a local
 - Typing modes (prompts, text fields) take every printable key: check for them before `?`, `T`, digits and `[ ]`.
 - Keep an app's old letter keys for its views when they don't clash; add the numbers beside them.
 - A long right-hand header status gives way to the views on narrow screens; put the most useful figure first.
+- A view that only shows one kind of data can load it on the way in (for example a log view that fetches the logs when opened), so it needs no letter of its own.
+- A confirmation that is stronger than `y` (typing a host name) is a text-input overlay: every key is text, so check for it before any other key.
 
 ## Checklist
 
