@@ -1,0 +1,11 @@
+[package]
+name = "termforge"
+description = "Shared design system for Ratatui apps: Kvile theme, standard keys, chrome and components."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ratatui.workspace = true

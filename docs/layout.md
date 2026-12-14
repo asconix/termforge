@@ -1,0 +1,61 @@
+# Layout and text
+
+## The frame
+
+```
+ app │ 1 Hosts  2 Logs  3 Metrics                     ● live · natt · truecolor   ← header, 1 row, surface
+╭ Panel ──────────────╮╭ Panel ─────────────────────────────────────────────╮
+│                     ││                                                     │     ← body
+╰─────────────────────╯╰─────────────────────────────────────────────────────╯
+ j k move  Space mark  / search  Tab panel                      ? help  q quit   ← footer, 1 row, surface
+```
+
+- **Header:** app name (bold), `│`, numbered views (active one in accent), and a right-aligned status: connection or run state, then anything global, separated by ` · `. On narrow screens inactive views shrink to their numbers.
+- **Footer:** hints for the focused view on the left, most important first (they drop from the end when space runs out). `? help  q quit` is always on the right. While searching, the search bar replaces the footer.
+- **Body:** panels. Never draw outside the frame except overlays.
+- `termforge::layout::frame(area)` gives the three rects.
+
+## Panels
+
+- Rounded borders (`╭╮╰╯`), one column of horizontal padding, title on the top left as ` Title `.
+- Focused panel: accent border and accent bold title. Others: border color, muted title.
+- Secondary info about the panel (counts, marked items, position) goes on the bottom border, right-aligned, dim: `╰──── 3 marked ╯`.
+- Scrollbar on the right border only when the content overflows.
+- Every panel that loads data has three states besides data: **empty** (what would be here and how to get it), **loading** (spinner and what is loading) and **error** (`✗` what failed, why, and which key retries). The `widgets::{empty, loading, error}` functions draw them.
+
+## Sizes
+
+- Minimum 60×16 by default (`layout::MIN_WIDTH/HEIGHT`). Below that, show `widgets::too_small` instead of a broken layout.
+- Design for 80×24 first, then let panels grow. Fixed-width columns for things with a natural width (names, numbers), `Fill` for the rest.
+- Lists next to a detail panel: list 30-40 columns, detail fills.
+
+## Overlays
+
+From bottom to top: toast, dialog, help. Only one of dialog or help at a time.
+
+- **Help** (`?`): sized to its content, two columns when it's too tall for one. App sections first, then standard ones.
+- **Dialog**: max 52 columns, title as a question ("Delete snapshots?"), body says what happens and what is lost, buttons right-aligned (`y delete   n cancel`). Destructive ones use the error color.
+- **Toast**: bottom right of the body. For results of an action ("Copied ember", "Saved"). 3 s for info and ok, 6 s for warn and err. Persistent problems go in the panel itself, not in a toast.
+
+## Lists and tables
+
+- Selected row: `▸ ` prefix plus selection background (focused) or raised background (unfocused).
+- Multi-select: `[x]` / `[ ]` in front, marked ones in `accent_alt`. `Space` toggles.
+- Table headers: muted bold. Sorted column gets `▲`/`▼`.
+- Numbers right-aligned, with units in the header (`CPU %`) or after the number with a space (`23.4 %`, `412 ms`).
+- Thousands separated with a thin space: `15 002`.
+- Label/value pairs: labels muted and right-aligned, values in `fg`.
+
+## Text
+
+- Sentence case everywhere: "Delete snapshots?", not "Delete Snapshots?".
+- Short and specific. Errors say what failed and why: "Couldn't reach ember: connection refused (10.0.4.17:22)".
+- Timestamps: `2026-12-14 08:41:07` (ISO, local time), relative ("3 min ago") only where recency matters more than the time.
+- Truncate with `…`, never wrap table cells.
+- Glyphs are in `termforge::symbols`: they exist in JetBrains Mono and common system fonts. No Nerd Font icons.
+
+## Motion
+
+- Redraw on input and on a tick (default 80 ms for live views, or only on input for static ones).
+- The braille spinner (`symbols::spinner(tick)`) is the only animation.
+- Live data views pause with `Space` and show `⏸ paused` in the header.

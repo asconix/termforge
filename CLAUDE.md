@@ -1,0 +1,15 @@
+# termforge
+
+Design system + Rust crate for all of the owner's Ratatui TUIs. The docs in `docs/` are the spec; the crate implements it; `crates/gallery` shows every element.
+
+## Commands
+- `cargo build`, `cargo test`, `cargo clippy`, `cargo fmt` (max_width 120)
+- `cargo run -p gallery`: check any visual change here in all four Kvile variants (`T`) and three depths (`c`) before an app uses it
+- `node tools/gen-palette.mjs [tokens.json]`: regenerate `crates/termforge/src/palette.rs` from Kvile (`~/src/asconix/kvile/dist/tokens.json`). Never hand-edit `palette.rs`.
+
+## Rules
+- No colors outside Kvile. Apps and widgets use `Theme` roles, never `Color::Rgb`/named colors (only `theme.rs` maps them).
+- A change to a rule in `docs/` and its code happen together. A new decision gets an ADR in `docs/adr/`.
+- Standard keys in `keys.rs` are a contract across apps: don't change a meaning without an ADR and updating `docs/keys.md` + `docs/adoption.md`.
+- Status always has a symbol as well as a color (works with `NO_COLOR`).
+- When building or changing one of the owner's TUIs, follow `docs/adoption.md`.

@@ -1,0 +1,14 @@
+[workspace]
+resolver = "3"
+members = ["crates/termforge", "crates/gallery"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+ratatui = "0.30"
+termforge = { path = "crates/termforge" }

@@ -1,0 +1,12 @@
+[package]
+name = "gallery"
+description = "Shows every termforge element in every Kvile variant."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ratatui.workspace = true
+termforge.workspace = true
