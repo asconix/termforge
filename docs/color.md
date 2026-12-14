@@ -18,7 +18,7 @@ Apps use roles from `termforge::Theme`, never `Color::Rgb(..)` or `Color::Cyan`.
 | `bg` | neutrals.bg | App background |
 | `surface` | neutrals.surface | Header and footer bars |
 | `raised` | neutrals.raised | Popups, dialogs, help, toasts, gauge track |
-| `border` | neutrals.border | Unfocused borders, separators, axes |
+| `border` | ramp step 6 (Kontrast: step 7), not neutrals.border ([ADR 0005](adr/0005-visible-borders.md)) | Unfocused borders, separators, axes |
 | `selection` | neutrals.selection | Selected row (focused panel) |
 | `fg` | neutrals.fg | Body text, values |
 | `muted` | neutrals.muted | Labels, key descriptions, table headers |

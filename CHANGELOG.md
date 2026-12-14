@@ -2,6 +2,11 @@
 
 Releases are git tags (`vX.Y.Z`); apps pin one ([ADR 0004](docs/adr/0004-git-dependency-with-tags.md)). Before 1.0 a minor release may need changes in apps: each entry says which.
 
+## v0.1.1 (2026-12-14)
+
+- Unfocused borders are visible: ramp step 6 (Kontrast: step 7) instead of Kvile's border color ([ADR 0005](docs/adr/0005-visible-borders.md)). Apps change nothing.
+- `docs/adoption.md`: the CI snippet uses `webfactory/ssh-agent@v0.10.0`.
+
 ## v0.1.0 (2026-12-14)
 
 First release.

@@ -204,7 +204,11 @@ impl Theme {
             bg: n.bg,
             surface: n.surface,
             raised: n.raised,
-            border: n.border,
+            // Kvile's `border` (ramp step 3, about 1.25:1) is made for an editor's
+            // one-pixel dividers; box-drawing lines are thinner and vanish. Step 6
+            // (2.3-2.7:1) stays below muted text; Kontrast takes step 7, over 3:1
+            // (ADR 0005).
+            border: p.ramp[if variant == Variant::Kontrast { 7 } else { 6 }],
             selection: n.selection,
             fg: n.fg,
             muted: n.muted,
