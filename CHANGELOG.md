@@ -2,6 +2,10 @@
 
 Releases are git tags (`vX.Y.Z`); apps pin one ([ADR 0004](docs/adr/0004-git-dependency-with-tags.md)). Before 1.0 a minor release may need changes in apps: each entry says which.
 
+## Unreleased
+
+- Docs: termforge is public; apps fetch it over HTTPS with no access setup ([ADR 0006](docs/adr/0006-public-repository-over-https.md)). Apps on the SSH URL switch to `https://github.com/asconix/termforge.git` and can drop `git-fetch-with-cli` and the CI deploy key.
+
 ## v0.1.1 (2026-12-14)
 
 - Unfocused borders are visible: ramp step 6 (Kontrast: step 7) instead of Kvile's border color ([ADR 0005](docs/adr/0005-visible-borders.md)). Apps change nothing.

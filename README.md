@@ -23,14 +23,10 @@ cargo run -p gallery        # every element, live. T: variant, c: color depth, ?
 ```toml
 # Cargo.toml: pinned to a release tag (see CHANGELOG.md)
 [dependencies]
-termforge = { git = "ssh://git@github.com/asconix/termforge.git", tag = "v0.1.0" }
-
-# .cargo/config.toml: fetch the private repository with git's own SSH setup
-[net]
-git-fetch-with-cli = true
+termforge = { git = "https://github.com/asconix/termforge.git", tag = "v0.1.1" }
 ```
 
-termforge is private and not on crates.io. Building an app needs SSH access to this repository; CI uses a read-only deploy key ([ADR 0004](docs/adr/0004-git-dependency-with-tags.md), [adoption.md](docs/adoption.md#building-in-ci)).
+termforge is not on crates.io; apps take it from this repository, pinned to a tag ([ADR 0004](docs/adr/0004-git-dependency-with-tags.md), [ADR 0006](docs/adr/0006-public-repository-over-https.md)).
 
 ```rust
 use termforge::{Theme, keys::{self, Action}, layout, widgets};

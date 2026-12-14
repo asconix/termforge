@@ -1,6 +1,6 @@
 # 0004: Apps depend on termforge through git, pinned to a tag
 
-**Status:** accepted, 2026-12-14
+**Status:** accepted, 2026-12-14. Access (SSH, `git-fetch-with-cli`, deploy key) superseded by [ADR 0006](0006-public-repository-over-https.md): the repository is public and fetched over HTTPS.
 
 **Context.** The first apps used a path dependency (`../termforge/crates/termforge`). That builds only with termforge checked out next to the app, so a fresh clone, `cargo install` from another folder and CI all fail. termforge is a private repository and is not published to crates.io: it is the owner's design system, not a general library.
 
