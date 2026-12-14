@@ -7,6 +7,6 @@ mod chrome;
 mod overlay;
 mod state;
 
-pub use chrome::{footer, header, hint_spans, panel, scrollbar, search_bar, too_small};
-pub use overlay::{Toast, confirm, help};
+pub use chrome::{footer, header, hint_spans, panel, panel_dense, scrollbar, search_bar, too_small};
+pub use overlay::{Help, Toast, confirm};
 pub use state::{empty, error, loading};

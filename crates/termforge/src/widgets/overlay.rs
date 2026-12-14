@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::time::{Duration, Instant};
 
 use ratatui::{
@@ -8,9 +9,11 @@ use ratatui::{
     widgets::{Block, BorderType, Clear, Padding, Paragraph, Wrap},
 };
 
+use ratatui::crossterm::event::KeyEvent;
+
 use crate::{
     Level, Theme,
-    keys::{STANDARD_HELP, Section},
+    keys::{self, Action, STANDARD_HELP, Section},
     layout,
 };
 
@@ -23,88 +26,127 @@ fn popup_block<'a>(theme: &Theme, title: &'a str, accent: ratatui::style::Color)
         .style(theme.popup())
 }
 
-/// The help overlay. The app's own sections first, then the standard ones.
-/// Two columns when wide enough. `?` or `Esc` closes it.
-pub fn help(f: &mut Frame, area: Rect, theme: &Theme, app_sections: &[Section]) {
-    let sections: Vec<&Section> = app_sections.iter().chain(STANDARD_HELP.iter()).collect();
-    let key_w = sections
-        .iter()
-        .flat_map(|s| s.bindings)
-        .map(|b| b.keys.chars().count())
-        .max()
-        .unwrap_or(4)
-        + 2;
-    let render = |secs: &[&Section], desc_max: usize| -> Vec<Line<'static>> {
-        let mut lines = Vec::new();
-        for s in secs {
-            if !lines.is_empty() {
-                lines.push(Line::raw(""));
-            }
-            lines.push(Line::styled(s.title.to_string(), theme.header()));
-            for b in s.bindings {
-                lines.push(Line::from(vec![
-                    Span::styled(format!("{:<key_w$}", b.keys), theme.key()),
-                    Span::styled(ellipsize(b.desc, desc_max), theme.text()),
-                ]));
-            }
+/// The help overlay: the app's own sections first, then the standard ones.
+///
+/// Keep one in the app state. While it is open it takes every key
+/// ([`Help::on_key`]): `?`, `Esc` and `q` close it, the movement keys scroll
+/// it when it is taller than the screen.
+#[derive(Debug, Default)]
+pub struct Help {
+    pub open: bool,
+    scroll: u16,
+    /// How far it can scroll, as last drawn.
+    max_scroll: Cell<u16>,
+}
+
+impl Help {
+    pub fn toggle(&mut self) {
+        self.open = !self.open;
+        self.scroll = 0;
+    }
+
+    /// Handles a key while open (call it before any other key handling).
+    pub fn on_key(&mut self, key: &KeyEvent) {
+        let max = self.max_scroll.get();
+        match keys::action(key) {
+            Some(Action::Help | Action::Back | Action::Quit) => self.toggle(),
+            Some(Action::Down) => self.scroll = (self.scroll + 1).min(max),
+            Some(Action::Up) => self.scroll = self.scroll.saturating_sub(1),
+            Some(Action::HalfPageDown | Action::PageDown | Action::Toggle) => self.scroll = (self.scroll + 10).min(max),
+            Some(Action::HalfPageUp | Action::PageUp) => self.scroll = self.scroll.saturating_sub(10),
+            Some(Action::Top) => self.scroll = 0,
+            Some(Action::Bottom) => self.scroll = max,
+            _ => {}
         }
-        lines
-    };
+    }
 
-    // Sized to its content, not to the screen.
-    const GAP: u16 = 4;
-    const CHROME_W: u16 = 6; // borders + 2 columns padding each side
-    const CHROME_H: u16 = 4; // borders + 1 row padding top and bottom
-    let desc_w = sections
-        .iter()
-        .flat_map(|s| s.bindings)
-        .map(|b| b.desc.chars().count())
-        .max()
-        .unwrap_or(0);
-    let section_h = |s: &&Section| s.bindings.len() + 2;
-    let total_h: usize = sections.iter().map(section_h).sum::<usize>().saturating_sub(1);
-
-    // One column if it fits the height, else two. Two columns share the width
-    // and cut long descriptions with an ellipsis rather than spill out.
-    let max_w = area.width.saturating_sub(2);
-    let two_cols = total_h as u16 + CHROME_H > area.height.saturating_sub(2)
-        || area.width >= 2 * (key_w + desc_w) as u16 + GAP + CHROME_W;
-    let col_w = if two_cols {
-        ((key_w + desc_w) as u16).min(max_w.saturating_sub(GAP + CHROME_W) / 2)
-    } else {
-        ((key_w + desc_w) as u16).min(max_w.saturating_sub(CHROME_W))
-    };
-    let desc_max = (col_w as usize).saturating_sub(key_w);
-    let (split, lines_h) = if two_cols {
-        let mut best = (sections.len(), total_h);
-        let mut acc = 0;
-        for (i, s) in sections.iter().enumerate() {
-            acc += section_h(s);
-            let h = (acc - 1).max(total_h.saturating_sub(acc));
-            if h < best.1 {
-                best = (i + 1, h);
-            }
+    /// Draws it over `area` (the whole screen) when open. Sized to its content,
+    /// two columns when one would be too tall.
+    pub fn render(&self, f: &mut Frame, area: Rect, theme: &Theme, app_sections: &[Section]) {
+        if !self.open {
+            return;
         }
-        best
-    } else {
-        (sections.len(), total_h)
-    };
-    let w = if two_cols { 2 * col_w + GAP } else { col_w } + CHROME_W;
-    let r = layout::centered(area, w, lines_h as u16 + CHROME_H);
-    f.render_widget(Clear, r);
-    let block = popup_block(theme, "Help", theme.accent_alt)
-        .title_bottom(Line::styled(" ? or Esc to close ", theme.dim()).alignment(Alignment::Right));
-    let inner = block.inner(r);
-    f.render_widget(block, r);
+        const GAP: u16 = 4;
+        const CHROME_W: u16 = 6; // borders + 2 columns padding each side
+        const CHROME_H: u16 = 4; // borders + 1 row padding top and bottom
+        let sections: Vec<&Section> = app_sections.iter().chain(STANDARD_HELP.iter()).collect();
+        let section_h = |s: &&Section| s.bindings.len() + 2;
+        let height = |secs: &[&Section]| secs.iter().map(section_h).sum::<usize>().saturating_sub(1);
+        let widths = |secs: &[&Section]| {
+            let all = || secs.iter().flat_map(|s| s.bindings);
+            let key_w = all().map(|b| b.keys.chars().count()).max().unwrap_or(0) + 2;
+            let desc_w = all().map(|b| b.desc.chars().count()).max().unwrap_or(0);
+            (key_w, desc_w)
+        };
+        let total_h = height(&sections);
+        let (kw, dw) = widths(&sections);
 
-    if two_cols {
-        let [a, b] = Layout::horizontal([Constraint::Length(col_w), Constraint::Length(col_w)])
-            .spacing(GAP)
-            .areas(inner);
-        f.render_widget(Paragraph::new(render(&sections[..split], desc_max)), a);
-        f.render_widget(Paragraph::new(render(&sections[split..], desc_max)), b);
-    } else {
-        f.render_widget(Paragraph::new(render(&sections, desc_max)), inner);
+        let room_h = area.height.saturating_sub(2 + CHROME_H) as usize;
+        let max_w = area.width.saturating_sub(2);
+        let two_cols = total_h > room_h || max_w >= 2 * (kw + dw) as u16 + GAP + CHROME_W;
+        // Split two columns where their heights are closest.
+        let split = if two_cols {
+            (1..sections.len())
+                .min_by_key(|&i| height(&sections[..i]).max(height(&sections[i..])))
+                .unwrap_or(sections.len())
+        } else {
+            sections.len()
+        };
+        let cols: Vec<&[&Section]> = if two_cols {
+            vec![&sections[..split], &sections[split..]]
+        } else {
+            vec![&sections[..]]
+        };
+        let lines_h = cols.iter().map(|c| height(c)).max().unwrap_or(0);
+        let gaps = GAP * (cols.len() as u16 - 1);
+        let mut col_ws: Vec<(usize, usize)> = cols.iter().map(|c| widths(c)).collect();
+        // Too wide: shorten the descriptions, the widest column first.
+        let room_w = max_w.saturating_sub(CHROME_W + gaps) as usize;
+        while col_ws.iter().map(|(k, d)| k + d).sum::<usize>() > room_w {
+            let Some(widest) = col_ws.iter_mut().filter(|(_, d)| *d > 8).max_by_key(|(k, d)| k + d) else {
+                break;
+            };
+            widest.1 -= 1;
+        }
+        let w = col_ws.iter().map(|(k, d)| (k + d) as u16).sum::<u16>() + gaps + CHROME_W;
+        let visible = lines_h.min(room_h);
+        let max_scroll = (lines_h - visible) as u16;
+        self.max_scroll.set(max_scroll);
+        let scroll = self.scroll.min(max_scroll);
+
+        let r = layout::centered(area, w, visible as u16 + CHROME_H);
+        f.render_widget(Clear, r);
+        let mut block = popup_block(theme, "Help", theme.accent_alt)
+            .title_bottom(Line::styled(" ? or Esc to close ", theme.dim()).alignment(Alignment::Right));
+        if max_scroll > 0 {
+            let more = match (scroll > 0, scroll < max_scroll) {
+                (true, true) => " ↑↓ more ",
+                (false, _) => " ↓ more (j) ",
+                (true, false) => " ↑ more (k) ",
+            };
+            block = block.title_bottom(Line::styled(more, theme.key()).alignment(Alignment::Left));
+        }
+        let inner = block.inner(r);
+        f.render_widget(block, r);
+
+        let constraints = col_ws.iter().map(|(k, d)| Constraint::Length((k + d) as u16));
+        let areas = Layout::horizontal(constraints).spacing(GAP).split(inner);
+        for ((secs, (key_w, desc_w)), at) in cols.iter().zip(&col_ws).zip(areas.iter()) {
+            let mut lines = Vec::new();
+            for s in secs.iter() {
+                if !lines.is_empty() {
+                    lines.push(Line::raw(""));
+                }
+                lines.push(Line::styled(s.title.to_string(), theme.header()));
+                for b in s.bindings {
+                    lines.push(Line::from(vec![
+                        Span::styled(format!("{:<key_w$}", b.keys), theme.key()),
+                        Span::styled(ellipsize(b.desc, *desc_w), theme.text()),
+                    ]));
+                }
+            }
+            f.render_widget(Paragraph::new(lines).scroll((scroll, 0)), *at);
+        }
     }
 }
 

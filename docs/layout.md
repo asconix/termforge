@@ -18,6 +18,7 @@
 ## Panels
 
 - Rounded borders (`╭╮╰╯`), one column of horizontal padding, title on the top left as ` Title `.
+- Dense data (wide tables, bars) that must fit 80 columns may drop the padding: `widgets::panel_dense`. Only where the column is really needed; it is the exception.
 - Focused panel: accent border and accent bold title. Others: border color, muted title.
 - Secondary info about the panel (counts, marked items, position) goes on the bottom border, right-aligned, dim: `╰──── 3 marked ╯`.
 - Scrollbar on the right border only when the content overflows.
@@ -33,7 +34,7 @@
 
 From bottom to top: toast, dialog, help. Only one of dialog or help at a time.
 
-- **Help** (`?`): sized to its content, two columns when it's too tall for one. App sections first, then standard ones.
+- **Help** (`?`, `widgets::Help`): sized to its content, two columns when it's too tall for one, scrolling with the movement keys (and saying "↓ more") when it's still too tall. App sections first, then standard ones. Keep app descriptions short (about 20 characters) so two columns fit 80.
 - **Dialog**: max 52 columns, title as a question ("Delete snapshots?"), body says what happens and what is lost, buttons right-aligned (`y delete   n cancel`). Destructive ones use the error color.
 - **Toast**: bottom right of the body. For results of an action ("Copied ember", "Saved"). 3 s for info and ok, 6 s for warn and err. Persistent problems go in the panel itself, not in a toast.
 

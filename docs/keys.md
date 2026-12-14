@@ -8,7 +8,7 @@ One key map for every app. It is in `termforge::keys`, so apps match on `Action`
 |---|---|---|
 | `q` | Quit | Asks first if there is unsaved work |
 | `Ctrl-c` | Quit now | Always works, even in dialogs and text input |
-| `?` / `F1` | Help overlay | `?` or `Esc` closes it |
+| `?` / `F1` | Help overlay | `?`, `Esc` or `q` closes it; movement keys scroll it |
 | `Esc` | Back | Close overlay → clear search/filter → leave detail → focus first panel. **Never quits** |
 | `↑↓` / `j k` | Up, down | |
 | `←→` / `h l` | Left, right | In trees: collapse, expand |
@@ -57,7 +57,7 @@ for key in keys::expand(key) {           // Alt-x → Esc, x
 }
 ```
 
-Text input (search, forms) is an overlay: while it is open, letters are text, so `q` types a q.
+Text input (search, forms) is an overlay: while it is open, letters are text, so `q` types a q. In other overlays (help, dialogs) `q` closes the overlay; it never quits from one.
 
 ## In dialogs
 

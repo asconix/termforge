@@ -22,7 +22,7 @@ use termforge::{
     Level, Theme,
     keys::{self, Action, Binding, Section},
     layout, symbols,
-    widgets::{self, Toast},
+    widgets::{self, Help, Toast},
 };
 
 const VIEWS: [&str; 4] = ["Colors", "Lists", "Data", "States"];
@@ -76,7 +76,7 @@ struct App {
     checked: Vec<bool>,
     search: Option<String>,
     query: String,
-    help: bool,
+    help: Help,
     dialog: Option<Dialog>,
     toast: Option<Toast>,
     paused: bool,
@@ -98,7 +98,7 @@ impl App {
             checked: vec![false; HOSTS.len()],
             search: None,
             query: String::new(),
-            help: false,
+            help: Help::default(),
             dialog: None,
             toast: None,
             paused: false,
@@ -164,10 +164,8 @@ impl App {
             }
             return;
         }
-        if self.help {
-            if matches!(keys::action(&key), Some(Action::Help | Action::Back | Action::Quit)) {
-                self.help = false;
-            }
+        if self.help.open {
+            self.help.on_key(&key);
             return;
         }
         if let Some(q) = self.search.as_mut() {
@@ -222,7 +220,7 @@ impl App {
         let n = HOSTS.len();
         match action {
             Action::Quit => self.quit = true,
-            Action::Help => self.help = true,
+            Action::Help => self.help.toggle(),
             Action::Back => {
                 if !self.query.is_empty() {
                     self.query.clear();
@@ -431,9 +429,7 @@ impl App {
             ),
             None => {}
         }
-        if self.help {
-            widgets::help(f, area, &th, APP_HELP);
-        }
+        self.help.render(f, area, &th, APP_HELP);
     }
 
     fn draw_colors(&self, f: &mut Frame, area: Rect) {

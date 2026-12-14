@@ -408,15 +408,15 @@ impl Theme {
 
     /// A badge: status color as background. Use sparingly, at most one per row.
     pub fn badge(&self, level: Level) -> Style {
+        self.on(self.level(level))
+    }
+
+    /// A label on a colored ground, such as a ` GPU ` tag in an accent or
+    /// series color. Text in the background color; reversed without color.
+    pub fn on(&self, ground: Color) -> Style {
         match self.depth {
-            ColorDepth::TrueColor => Style::new()
-                .fg(self.bg)
-                .bg(self.level(level))
-                .add_modifier(Modifier::BOLD),
-            ColorDepth::Ansi16 => Style::new()
-                .fg(Color::Black)
-                .bg(self.level(level))
-                .add_modifier(Modifier::BOLD),
+            ColorDepth::TrueColor => Style::new().fg(self.bg).bg(ground).add_modifier(Modifier::BOLD),
+            ColorDepth::Ansi16 => Style::new().fg(Color::Black).bg(ground).add_modifier(Modifier::BOLD),
             ColorDepth::Mono => Style::new().add_modifier(Modifier::REVERSED | Modifier::BOLD),
         }
     }

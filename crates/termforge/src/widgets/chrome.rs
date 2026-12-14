@@ -19,6 +19,12 @@ pub fn panel(theme: &Theme, title: &str, focused: bool) -> Block<'static> {
         .style(Style::new().bg(theme.bg).fg(theme.fg))
 }
 
+/// A panel without the column of padding, for dense data (wide tables, bars)
+/// that must fit 80 columns. Use [`panel`] unless a column really matters.
+pub fn panel_dense(theme: &Theme, title: &str, focused: bool) -> Block<'static> {
+    panel(theme, title, focused).padding(Padding::ZERO)
+}
+
 /// Header bar: app name, views (numbered, so `1`-`9` is discoverable), and a
 /// right-aligned status line (connection, mode, theme).
 pub fn header(f: &mut Frame, area: Rect, theme: &Theme, app: &str, views: &[&str], active: usize, right: Line) {
