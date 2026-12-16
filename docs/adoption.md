@@ -69,7 +69,8 @@ To try an unreleased termforge change in an app, patch the dependency to a local
 - [ ] One focused panel, accent border
 - [ ] Status always with a symbol
 - [ ] Empty, loading, error states
-- [ ] Status line reports, dialogs ask; a dialog for a stopped action fixes the cause and resumes it
+- [ ] Running tasks, progress and results in the status line; every question and text input (except search) in an overlay
+- [ ] A dialog for a stopped action fixes the cause and resumes it
 - [ ] Prerequisites checked at start, if there are any; `!` opens them
 - [ ] Below 60×16 shows the too-small screen
 - [ ] Looks right in Natt, Skumring, Dag, Kontrast, ANSI and no color

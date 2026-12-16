@@ -11,7 +11,7 @@
 ```
 
 - **Header:** app name (bold), `│`, numbered views (active one in accent), and a right-aligned status: connection or run state, then anything global, separated by ` · `. On narrow screens inactive views shrink to their numbers; if even that does not fit, the status is hidden (the views are how you get around, so they win).
-- **Footer:** hints for the focused view on the left, most important first (they drop from the end when space runs out). `? help  q quit` is always on the right. While searching, the search bar replaces the footer.
+- **Footer:** hints for the focused view on the left, most important first (they drop from the end when space runs out). `? help  q quit` is always on the right. While a task runs or just ended, its status takes the place of the hints ([Overlays](#overlays)). While searching, the search bar replaces the footer.
 - **Body:** panels. Never draw outside the frame except overlays.
 - `termforge::layout::frame(area)` gives the three rects.
 
@@ -34,7 +34,7 @@
 
 From bottom to top: toast, dialog, help, prerequisites. Only one of the last three at a time.
 
-**Status line for what happened, dialog for what needs a decision** ([ADR 0008](adr/0008-status-line-or-dialog.md)). If a message reports something (progress, a result, an error the user can't act on now), it goes in the status line: a toast, or text in place of the footer hints while something runs. If it asks the user what to do next, it is a dialog. No "(press v to connect)" hints in the status line. A light yes/no question that any other key skips may stay there.
+**Status line for feedback, overlay for everything that needs input** ([ADR 0008](adr/0008-status-line-or-dialog.md)). Every app reports the task being executed, its progress and its result in the status line: the footer row, in place of the hints on the left. Questions, confirmations, choices and text to enter open an overlay, however small. No questions and no "(press v to connect)" hints in the status line. Only the search bar stays in the footer row, since it filters the view above it.
 
 - **Help** (`?`, `widgets::Help`): sized to its content, two columns when it's too tall for one, scrolling with the movement keys (and saying "↓ more") when it's still too tall. App sections first, then standard ones. Keep app descriptions short (about 20 characters) so two columns fit 80.
 - **Prerequisites** (`!`, `preflight::Preflight`): opens by itself at start when something required is missing ([ADR 0007](adr/0007-prerequisites-check.md)). Numbered points in groups, each group with its count (`1 of 2`). Met ones are one line; missing ones say what they are for and what to do, then the shell command with `▶ run` and `⧉ copy`. The border has the color of the worst point. Advice is concrete: name the thing, the place and the step ("Create a token under Settings, Access"), not "check your configuration".

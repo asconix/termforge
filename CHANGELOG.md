@@ -2,6 +2,10 @@
 
 Releases are git tags (`vX.Y.Z`); apps pin one ([ADR 0004](docs/adr/0004-git-dependency-with-tags.md)). Before 1.0 a minor release may need changes in apps: each entry says which.
 
+## Unreleased
+
+- Docs: [ADR 0008](docs/adr/0008-status-line-or-dialog.md) is stricter: every app has a status line for tasks, progress and results, and everything that needs input opens an overlay, small yes/no questions included. **Apps:** move prompts out of the footer row; only the search bar stays.
+
 ## v0.2.0 (2026-12-15)
 
 - `preflight`: the prerequisites check at start, an overlay with numbered, grouped points, advice, and shell fixes to run or copy by key or mouse ([ADR 0007](docs/adr/0007-prerequisites-check.md)).
