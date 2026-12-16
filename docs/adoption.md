@@ -5,12 +5,43 @@
 1. Add the dependency, pinned to the latest tag ([ADR 0004](adr/0004-git-dependency-with-tags.md), [ADR 0006](adr/0006-public-repository-over-https.md)): `termforge = { git = "https://github.com/asconix/termforge.git", tag = "v0.2.0" }`. Nothing else is needed to build it, in CI either.
 2. Create the theme once: `let theme = Theme::detect();` then apply `--theme`/`--color` flags on top. Keep it in the app state.
 3. Replace every `Color::...` with a role (`theme.err`, `theme.muted()`, ...). See [color.md](color.md).
-4. Replace the frame: `layout::frame`, `widgets::header`, `widgets::footer`, `widgets::panel`.
+4. Replace the frame: `layout::frame`, `widgets::header`, `widgets::footer` (or a [status line](#status-line-and-input)), `widgets::panel`.
 5. Route keys through `keys::expand`, `keys::is_force_quit`, then app keys, then `keys::action`. Remove app bindings that clash with the standard keys.
 6. Add a help section (`&[Section]`) with the app's keys; keep a `widgets::Help` in the app state, route keys to `Help::on_key` while it is open and draw it last with `Help::render`. Keep descriptions short (about 20 characters).
 7. Give every data panel empty, loading and error states.
 8. If the app needs anything outside itself, add the [prerequisites check](#prerequisites-check).
 9. Run the app in all four variants and in `TERMFORGE_COLOR=ansi` and `NO_COLOR=1`.
+
+## Status line and input
+
+Keep a `widgets::StatusLine` in the app state and draw it where `footer` was, with the same hints:
+
+```rust
+status.start("Copying 12 files…");          // a task starts
+status.progress(done, total);               // optional: shows a percentage
+status.update("Checking the copies…");      // optional: its next step
+status.finish(Level::Ok, "Copied 12 files"); // or Level::Err and why
+status.report(Level::Info, "Cancelled.");   // a result without a task
+
+status.render(f, fr.footer, &theme, &hints, tick);
+```
+
+An app that waits for input without a timeout needs one while `status.active()`, about 80 ms, or the spinner stands still.
+
+For text to enter, keep an `Option<Input>` (with what it is for) and route every key to it after force quit, before the app's own keys:
+
+```rust
+let mut input = Input::new("Lines to show", "show").placeholder("e.g. 500");
+
+match input.on_key(&key) {
+    InputEvent::None => {}
+    InputEvent::Changed => input.note(meaning(&input.text())), // Ok("the last 500 lines") or Err("not a number")
+    InputEvent::Submit(text) => { /* close it, use the text */ }
+    InputEvent::Cancel => { /* close it */ status.report(Level::Info, "Cancelled.") }
+}
+```
+
+If the first value already needs a note or is refused (a typed confirmation), call `note` when you open it too. Draw it after the body: `input.render(f, f.area(), &theme)`.
 
 ## Prerequisites check
 
@@ -58,7 +89,7 @@ To try an unreleased termforge change in an app, patch the dependency to a local
 - Keep an app's old letter keys for its views when they don't clash; add the numbers beside them.
 - A long right-hand header status gives way to the views on narrow screens; put the most useful figure first.
 - A view that only shows one kind of data can load it on the way in (for example a log view that fetches the logs when opened), so it needs no letter of its own.
-- A confirmation that is stronger than `y` (typing a host name) is a text-input overlay: every key is text, so check for it before any other key.
+- A confirmation that is stronger than `y` (typing a host name) is `Input` with `danger()`; refuse every text but the name through `note`.
 
 ## Checklist
 

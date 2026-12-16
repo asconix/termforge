@@ -546,7 +546,7 @@ impl Preflight {
 }
 
 /// Breaks `text` at spaces into rows of at most `width` columns.
-fn wrap(text: &str, width: usize) -> Vec<String> {
+pub(crate) fn wrap(text: &str, width: usize) -> Vec<String> {
     let mut rows: Vec<String> = Vec::new();
     for word in text.split_whitespace() {
         match rows.last_mut() {

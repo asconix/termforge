@@ -37,7 +37,7 @@ let theme = Theme::detect(); // TERMFORGE_THEME, TERMFORGE_COLOR, NO_COLOR, COLO
 let fr = layout::frame(f.area());
 widgets::header(f, fr.header, &theme, "myapp", &["Hosts", "Logs"], view, status_line);
 f.render_widget(list.block(widgets::panel(&theme, "Hosts", focused)), fr.body);
-widgets::footer(f, fr.footer, &theme, &hints);
+status.render(f, fr.footer, &theme, &hints, tick); // a widgets::StatusLine: tasks and results, else the hints
 
 // keys
 for key in keys::expand(key) {

@@ -60,6 +60,16 @@ for key in keys::expand(key) {           // Alt-x → Esc, x
 
 Text input (search, forms) is an overlay: while it is open, letters are text, so `q` types a q. In other overlays (help, dialogs) `q` closes the overlay; it never quits from one.
 
+## In text input
+
+| Keys | Action |
+|---|---|
+| `Enter` | Submit (nothing while the text is empty or can't be used) |
+| `Esc` | Cancel |
+| `←→`, `Home End` / `Ctrl-a Ctrl-e` | Move in the text |
+| `Backspace`, `Delete` | Delete a character |
+| `Ctrl-w`, `Ctrl-u` | Delete the word, everything before the cursor |
+
 ## In dialogs
 
 | Keys | Action |

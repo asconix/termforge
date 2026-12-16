@@ -101,16 +101,25 @@ pub fn hint_spans<'a>(theme: &Theme, hints: &[Binding]) -> Vec<Span<'a>> {
     spans
 }
 
+/// Columns the footer keeps for `? help  q quit` and the space around it.
+pub(crate) const FOOTER_RIGHT: u16 = 18;
+
 /// Footer bar: up to ~6 hints for the focused view on the left, `? help  q quit`
 /// on the right. The right part never changes, so it's where people look.
+/// An app that runs tasks draws a [`StatusLine`](super::StatusLine) instead.
 pub fn footer(f: &mut Frame, area: Rect, theme: &Theme, hints: &[Binding]) {
-    f.render_widget(Block::new().style(theme.bar()), area);
     let mut left = vec![Span::raw(" ")];
     left.extend(hint_spans(
         theme,
-        fitting(hints, area.width.saturating_sub(18) as usize),
+        fitting(hints, area.width.saturating_sub(FOOTER_RIGHT) as usize),
     ));
-    f.render_widget(Paragraph::new(Line::from(left)), area);
+    footer_bar(f, area, theme, Line::from(left));
+}
+
+/// The footer with `left` on it, which must leave [`FOOTER_RIGHT`] columns.
+pub(crate) fn footer_bar(f: &mut Frame, area: Rect, theme: &Theme, left: Line) {
+    f.render_widget(Block::new().style(theme.bar()), area);
+    f.render_widget(Paragraph::new(left), area);
     let right = hint_spans(theme, &[Binding::new("?", "help"), Binding::new("q", "quit")]);
     let right = Line::from(right).alignment(Alignment::Right);
     f.render_widget(

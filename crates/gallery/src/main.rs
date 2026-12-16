@@ -24,7 +24,7 @@ use termforge::{
     layout,
     preflight::{self, Check, Outcome, Preflight},
     symbols,
-    widgets::{self, Help, Toast},
+    widgets::{self, Help, Input, InputEvent, StatusLine, Toast},
 };
 
 const VIEWS: [&str; 4] = ["Colors", "Lists", "Data", "States"];
@@ -36,6 +36,9 @@ const APP_HELP: &[Section] = &[Section {
         Binding::new("i o w e", "toast: info, ok, warn, error"),
         Binding::new("d", "dialog: destructive"),
         Binding::new("a", "dialog: normal"),
+        Binding::new("s", "input: text to enter"),
+        Binding::new("D", "input: typed confirm"),
+        Binding::new("r", "task that ends badly"),
         Binding::new("x", "cycle panel state"),
         preflight::BINDING,
     ],
@@ -91,6 +94,22 @@ enum Dialog {
     Apply,
 }
 
+/// Made-up tasks, to show the status line.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Job {
+    Delete,
+    Apply,
+    Refresh,
+    Erase,
+}
+
+/// What the text in the open input dialog is for.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Ask {
+    Lines,
+    Erase,
+}
+
 struct App {
     theme: Theme,
     view: usize,
@@ -105,6 +124,10 @@ struct App {
     /// What the prerequisites overlay asked for; the event loop does it.
     outcome: Outcome,
     dialog: Option<Dialog>,
+    input: Option<(Ask, Input)>,
+    status: StatusLine,
+    /// The running task and its age in ticks.
+    job: Option<(Job, u64)>,
     toast: Option<Toast>,
     paused: bool,
     zoom: u16,
@@ -129,6 +152,9 @@ impl App {
             preflight: Preflight::new(checks()),
             outcome: Outcome::None,
             dialog: None,
+            input: None,
+            status: StatusLine::default(),
+            job: None,
             toast: None,
             paused: false,
             zoom: 60,
@@ -151,6 +177,7 @@ impl App {
         if self.toast.as_ref().is_some_and(Toast::expired) {
             self.toast = None;
         }
+        self.run_job();
         if self.paused {
             return;
         }
@@ -172,6 +199,64 @@ impl App {
         self.toast = Some(Toast::new(level, text));
     }
 
+    fn start(&mut self, job: Job) {
+        if self.job.is_some() {
+            return self.status.report(Level::Warn, "Another task is still running");
+        }
+        self.job = Some((job, 0));
+        self.status.start(match job {
+            Job::Delete => "Deleting 3 snapshots of borealis…",
+            Job::Apply => "Stopping 2 services on fjord…",
+            Job::Refresh => "Asking 12 hosts…",
+            Job::Erase => "Erasing ember…",
+        });
+    }
+
+    /// Moves the running task on: with a percentage, in steps, or neither.
+    fn run_job(&mut self) {
+        let Some((job, age)) = &mut self.job else { return };
+        *age += 1;
+        match (*job, *age) {
+            (Job::Delete, 50) => self.status.finish(Level::Ok, "Deleted 3 snapshots"),
+            (Job::Delete, age) => return self.status.progress(age, 50),
+            (Job::Apply, 20) => return self.status.update("Starting 2 services on fjord…"),
+            (Job::Apply, 40) => self.status.finish(Level::Ok, "Applied"),
+            (Job::Refresh, 25) => self
+                .status
+                .finish(Level::Err, "Couldn't reach ember: connection refused"),
+            (Job::Erase, 25) => self.status.finish(Level::Ok, "Erased ember"),
+            _ => return,
+        }
+        self.job = None;
+    }
+
+    /// What the typed text means, or why it can't be used.
+    fn note(ask: Ask, text: &str) -> Result<String, String> {
+        match ask {
+            Ask::Lines => match text.trim().parse::<u64>() {
+                _ if text.trim().is_empty() => Ok(String::new()),
+                Ok(n @ 1..=100_000) => Ok(format!("the last {} lines", fmt_int(n))),
+                Ok(_) => Err("from 1 to 100 000".into()),
+                Err(_) => Err("not a number".into()),
+            },
+            Ask::Erase if text == "ember" => Ok(String::new()),
+            Ask::Erase => Err("type ember to confirm".into()),
+        }
+    }
+
+    fn ask(&mut self, ask: Ask) {
+        let mut input = match ask {
+            Ask::Lines => Input::new("Lines to show", "show")
+                .body("How many lines of the log to keep on screen.")
+                .placeholder("e.g. 500"),
+            Ask::Erase => Input::new("Erase ember?", "erase")
+                .body("Everything on ember is deleted and the host is set up again. This can't be undone.")
+                .danger(),
+        };
+        input.note(Self::note(ask, &input.text()));
+        self.input = Some((ask, input));
+    }
+
     fn on_key(&mut self, key: KeyEvent) {
         // 1. Ctrl-C always wins.
         if keys::is_force_quit(&key) {
@@ -184,12 +269,34 @@ impl App {
                 KeyCode::Char('y') | KeyCode::Enter => {
                     self.dialog = None;
                     match d {
-                        Dialog::Delete => self.toast(Level::Ok, "Deleted 3 snapshots"),
-                        Dialog::Apply => self.toast(Level::Ok, "Applied"),
+                        Dialog::Delete => self.start(Job::Delete),
+                        Dialog::Apply => self.start(Job::Apply),
                     }
                 }
-                KeyCode::Char('n') | KeyCode::Esc => self.dialog = None,
+                KeyCode::Char('n') | KeyCode::Esc => {
+                    self.dialog = None;
+                    self.status.report(Level::Info, "Cancelled.");
+                }
                 _ => {}
+            }
+            return;
+        }
+        if let Some((ask, input)) = &mut self.input {
+            let ask = *ask;
+            match input.on_key(&key) {
+                InputEvent::None => {}
+                InputEvent::Changed => input.note(Self::note(ask, &input.text())),
+                InputEvent::Submit(text) => {
+                    self.input = None;
+                    match ask {
+                        Ask::Lines => self.status.report(Level::Ok, format!("Showing {text} lines")),
+                        Ask::Erase => self.start(Job::Erase),
+                    }
+                }
+                InputEvent::Cancel => {
+                    self.input = None;
+                    self.status.report(Level::Info, "Cancelled.");
+                }
             }
             return;
         }
@@ -235,6 +342,8 @@ impl App {
             KeyCode::Char('e') => return self.toast(Level::Err, "ember: connection refused"),
             KeyCode::Char('d') => return self.dialog = Some(Dialog::Delete),
             KeyCode::Char('a') => return self.dialog = Some(Dialog::Apply),
+            KeyCode::Char('s') => return self.ask(Ask::Lines),
+            KeyCode::Char('D') => return self.ask(Ask::Erase),
             KeyCode::Char('x') => {
                 self.panel_state = match self.panel_state {
                     PanelState::Data => PanelState::Empty,
@@ -320,7 +429,7 @@ impl App {
             }
             Action::NextMatch => self.jump_match(true, false),
             Action::PrevMatch => self.jump_match(false, false),
-            Action::Refresh => self.toast(Level::Info, "Refreshed"),
+            Action::Refresh => self.start(Job::Refresh),
             Action::Yank => {
                 let host = HOSTS[self.list.selected().unwrap_or(0)].0;
                 self.toast(Level::Ok, format!("Copied {host}"));
@@ -391,6 +500,8 @@ impl App {
                 Binding::new("i o w e", "toast"),
                 Binding::new("d", "delete"),
                 Binding::new("a", "apply"),
+                Binding::new("s", "input"),
+                Binding::new("r", "fail"),
             ],
         }
     }
@@ -436,7 +547,7 @@ impl App {
                 .map_or(0, |p| p + 1);
             widgets::search_bar(f, fr.footer, &th, q, Some((cur, m.len())));
         } else {
-            widgets::footer(f, fr.footer, &th, &self.hints());
+            self.status.render(f, fr.footer, &th, &self.hints(), self.tick);
         }
 
         if let Some(t) = &self.toast {
@@ -462,6 +573,9 @@ impl App {
                 false,
             ),
             None => {}
+        }
+        if let Some((_, input)) = &self.input {
+            input.render(f, area, &th);
         }
         self.help.render(f, area, &th, APP_HELP);
         self.preflight.render(f, area, &th);

@@ -32,15 +32,17 @@
 
 ## Overlays
 
-From bottom to top: toast, dialog, help, prerequisites. Only one of the last three at a time.
+From bottom to top: toast, dialog or input, help, prerequisites. Only one of the last three at a time.
 
 **Status line for feedback, overlay for everything that needs input** ([ADR 0008](adr/0008-status-line-or-dialog.md)). Every app reports the task being executed, its progress and its result in the status line: the footer row, in place of the hints on the left. Questions, confirmations, choices and text to enter open an overlay, however small. No questions and no "(press v to connect)" hints in the status line. Only the search bar stays in the footer row, since it filters the view above it.
 
 - **Help** (`?`, `widgets::Help`): sized to its content, two columns when it's too tall for one, scrolling with the movement keys (and saying "↓ more") when it's still too tall. App sections first, then standard ones. Keep app descriptions short (about 20 characters) so two columns fit 80.
 - **Prerequisites** (`!`, `preflight::Preflight`): opens by itself at start when something required is missing ([ADR 0007](adr/0007-prerequisites-check.md)). Numbered points in groups, each group with its count (`1 of 2`). Met ones are one line; missing ones say what they are for and what to do, then the shell command with `▶ run` and `⧉ copy`. The border has the color of the worst point. Advice is concrete: name the thing, the place and the step ("Create a token under Settings, Access"), not "check your configuration".
+- **Status line** (`widgets::StatusLine`, drawn in place of `footer`): a running task is a spinner, what is done ("Copying 12 files…") and the percentage if it is known. It ends in a result: 3 s for info and ok, 6 s for warn and err. One task and one result at a time; with several tasks, show the list in a panel and the most important one here ([ADR 0009](adr/0009-status-line-and-input-widgets.md)).
+- **Input** (`widgets::Input`): a dialog, max 64 columns, with one line of text. Title says what is asked for ("Go to block"), body what to type. Under the field a live note says what the text means (`→ the last 500 lines`) or why it can't be used; `Enter` then keeps the dialog open and marks the reason with `✗`. Start from a useful value, or show an example as placeholder. The error color confirms something destructive by typing its name.
 - **Dialog**: max 52 columns, title as a question ("Delete snapshots?"), body says what happens and what is lost, buttons right-aligned (`y delete   n cancel`). Destructive ones use the error color.
 - **Dialog for a stopped action**: the title names what is missing ("VPN required"), the body gives the reason and the current state. The primary key (`Enter`, plus `y` or a fitting letter) fixes the cause and then resumes the action by itself: `v connect and open   n cancel`. `Esc` / `n` cancels and the status line says "Cancelled." If the fix fails, drop the action and report the error in the status line. Background events don't dismiss or reopen the dialog while the fix runs.
-- **Toast**: bottom right of the body. For results of an action ("Copied ember", "Saved"). 3 s for info and ok, 6 s for warn and err. Persistent problems go in the panel itself, not in a toast.
+- **Toast**: bottom right of the body. For a small result that had no task ("Copied ember"). 3 s for info and ok, 6 s for warn and err. Persistent problems go in the panel itself, not in a toast.
 
 ## Lists and tables
 

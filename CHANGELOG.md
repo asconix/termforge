@@ -4,6 +4,8 @@ Releases are git tags (`vX.Y.Z`); apps pin one ([ADR 0004](docs/adr/0004-git-dep
 
 ## Unreleased
 
+- `widgets::StatusLine`: the footer row with the running task, its progress and its result ([ADR 0009](docs/adr/0009-status-line-and-input-widgets.md)). **Apps:** draw it in place of `widgets::footer` and report tasks through it; see [adoption.md](docs/adoption.md#status-line-and-input).
+- `widgets::Input`: a dialog with one line of text, a live note on what it means, and a danger variant for typed confirmations. **Apps:** use it for every prompt.
 - Docs: [ADR 0008](docs/adr/0008-status-line-or-dialog.md) is stricter: every app has a status line for tasks, progress and results, and everything that needs input opens an overlay, small yes/no questions included. **Apps:** move prompts out of the footer row; only the search bar stays.
 
 ## v0.2.0 (2026-12-15)
