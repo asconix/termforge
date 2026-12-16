@@ -6,7 +6,11 @@ use ratatui::{
     widgets::{Block, BorderType, Padding, Paragraph, Scrollbar, ScrollbarOrientation, ScrollbarState},
 };
 
-use crate::{Theme, keys::Binding, layout, symbols};
+use crate::{
+    Theme,
+    keys::{Binding, Hints, standard},
+    layout, symbols,
+};
 
 /// A bordered panel. Rounded corners, one column of padding, title on the top left.
 /// The focused panel gets an accent border and title; there is only ever one.
@@ -88,7 +92,7 @@ fn fitting(hints: &[Binding], width: usize) -> &[Binding] {
     hints
 }
 
-/// `key desc` pairs, joined by two spaces.
+/// `Key Label` pairs, joined by two spaces.
 pub fn hint_spans<'a>(theme: &Theme, hints: &[Binding]) -> Vec<Span<'a>> {
     let mut spans = Vec::new();
     for (i, b) in hints.iter().enumerate() {
@@ -96,31 +100,46 @@ pub fn hint_spans<'a>(theme: &Theme, hints: &[Binding]) -> Vec<Span<'a>> {
             spans.push(Span::raw("  "));
         }
         spans.push(Span::styled(b.keys.to_string(), theme.key()));
-        spans.push(Span::styled(format!(" {}", b.desc), theme.muted()));
+        spans.push(Span::styled(format!(" {}", b.label()), theme.muted()));
     }
     spans
 }
 
-/// Columns the footer keeps for `? help  q quit` and the space around it.
-pub(crate) const FOOTER_RIGHT: u16 = 18;
-
-/// Footer bar: up to ~6 hints for the focused view on the left, `? help  q quit`
+/// Footer bar: up to ~6 hints for the focused view on the left, help and quit
 /// on the right. The right part never changes, so it's where people look.
 /// An app that runs tasks draws a [`StatusLine`](super::StatusLine) instead.
-pub fn footer(f: &mut Frame, area: Rect, theme: &Theme, hints: &[Binding]) {
+///
+/// `hints` are from [`Keymap::hints`](crate::keys::Keymap::hints), or written
+/// out (`&[Binding]`), with the standard help and quit keys.
+pub fn footer<'a>(f: &mut Frame, area: Rect, theme: &Theme, hints: impl Into<Hints<'a>>) {
+    let hints = hints.into();
     let mut left = vec![Span::raw(" ")];
-    left.extend(hint_spans(
-        theme,
-        fitting(hints, area.width.saturating_sub(FOOTER_RIGHT) as usize),
-    ));
-    footer_bar(f, area, theme, Line::from(left));
+    left.extend(hint_spans(theme, fitting(&hints.left, footer_room(area, &hints))));
+    footer_bar(f, area, theme, Line::from(left), &hints);
 }
 
-/// The footer with `left` on it, which must leave [`FOOTER_RIGHT`] columns.
-pub(crate) fn footer_bar(f: &mut Frame, area: Rect, theme: &Theme, left: Line) {
+fn right_hints(hints: &Hints) -> Vec<Binding> {
+    if hints.right.is_empty() {
+        standard().hints(&[]).right
+    } else {
+        hints.right.clone()
+    }
+}
+
+/// Columns on the left of the footer, beside help and quit.
+pub(crate) fn footer_room(area: Rect, hints: &Hints) -> usize {
+    let right: usize = right_hints(hints)
+        .iter()
+        .map(|b| b.keys.chars().count() + b.desc.chars().count() + 3)
+        .sum();
+    (area.width as usize).saturating_sub(right + 2)
+}
+
+/// The footer with `left` on it, at most [`footer_room`] columns.
+pub(crate) fn footer_bar(f: &mut Frame, area: Rect, theme: &Theme, left: Line, hints: &Hints) {
     f.render_widget(Block::new().style(theme.bar()), area);
     f.render_widget(Paragraph::new(left), area);
-    let right = hint_spans(theme, &[Binding::new("?", "help"), Binding::new("q", "quit")]);
+    let right = hint_spans(theme, &right_hints(hints));
     let right = Line::from(right).alignment(Alignment::Right);
     f.render_widget(
         Paragraph::new(right),

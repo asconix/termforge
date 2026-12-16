@@ -6,14 +6,14 @@ use ratatui::{
     layout::{Alignment, Constraint, Layout, Rect},
     style::Style,
     text::{Line, Span},
-    widgets::{Block, BorderType, Clear, Padding, Paragraph, Wrap},
+    widgets::{Block, BorderType, Clear, Padding, Paragraph},
 };
 
 use ratatui::crossterm::event::KeyEvent;
 
 use crate::{
     Level, Theme,
-    keys::{self, Action, STANDARD_HELP, Section},
+    keys::{self, Action, Binding, GLOBAL, Group, Section},
     layout,
 };
 
@@ -62,24 +62,42 @@ impl Help {
 
     /// Draws it over `area` (the whole screen) when open. Sized to its content,
     /// two columns when one would be too tall.
+    ///
+    /// The app's sections are written out and the standard keys follow. An app
+    /// with a [`Keymap`](keys::Keymap) uses [`render_keys`](Self::render_keys).
     pub fn render(&self, f: &mut Frame, area: Rect, theme: &Theme, app_sections: &[Section]) {
+        let standard = keys::standard().help(&[GLOBAL]);
+        let own = app_sections.iter().map(|s| (s.title, s.bindings));
+        let sections: Vec<_> = own
+            .chain(standard.iter().map(|g| (g.title, g.bindings.as_slice())))
+            .collect();
+        self.draw(f, area, theme, &sections);
+    }
+
+    /// Draws the help of an app's own keymap: `keymap.help(contexts)`.
+    pub fn render_keys(&self, f: &mut Frame, area: Rect, theme: &Theme, groups: &[Group]) {
+        let sections: Vec<_> = groups.iter().map(|g| (g.title, g.bindings.as_slice())).collect();
+        self.draw(f, area, theme, &sections);
+    }
+
+    fn draw(&self, f: &mut Frame, area: Rect, theme: &Theme, sections: &[(&str, &[Binding])]) {
         if !self.open {
             return;
         }
         const GAP: u16 = 4;
         const CHROME_W: u16 = 6; // borders + 2 columns padding each side
         const CHROME_H: u16 = 4; // borders + 1 row padding top and bottom
-        let sections: Vec<&Section> = app_sections.iter().chain(STANDARD_HELP.iter()).collect();
-        let section_h = |s: &&Section| s.bindings.len() + 2;
-        let height = |secs: &[&Section]| secs.iter().map(section_h).sum::<usize>().saturating_sub(1);
-        let widths = |secs: &[&Section]| {
-            let all = || secs.iter().flat_map(|s| s.bindings);
+        type Sections<'a> = [(&'a str, &'a [Binding])];
+        let section_h = |s: &(&str, &[Binding])| s.1.len() + 2;
+        let height = |secs: &Sections| secs.iter().map(section_h).sum::<usize>().saturating_sub(1);
+        let widths = |secs: &Sections| {
+            let all = || secs.iter().flat_map(|s| s.1);
             let key_w = all().map(|b| b.keys.chars().count()).max().unwrap_or(0) + 2;
             let desc_w = all().map(|b| b.desc.chars().count()).max().unwrap_or(0);
             (key_w, desc_w)
         };
-        let total_h = height(&sections);
-        let (kw, dw) = widths(&sections);
+        let total_h = height(sections);
+        let (kw, dw) = widths(sections);
 
         let room_h = area.height.saturating_sub(2 + CHROME_H) as usize;
         let max_w = area.width.saturating_sub(2);
@@ -92,10 +110,10 @@ impl Help {
         } else {
             sections.len()
         };
-        let cols: Vec<&[&Section]> = if two_cols {
+        let cols: Vec<&Sections> = if two_cols {
             vec![&sections[..split], &sections[split..]]
         } else {
-            vec![&sections[..]]
+            vec![sections]
         };
         let lines_h = cols.iter().map(|c| height(c)).max().unwrap_or(0);
         let gaps = GAP * (cols.len() as u16 - 1);
@@ -117,7 +135,7 @@ impl Help {
         let r = layout::centered(area, w, visible as u16 + CHROME_H);
         f.render_widget(Clear, r);
         let mut block = popup_block(theme, "Help", theme.accent_alt)
-            .title_bottom(Line::styled(" ? or Esc to close ", theme.dim()).alignment(Alignment::Right));
+            .title_bottom(Line::styled(" Esc Close ", theme.dim()).alignment(Alignment::Right));
         if max_scroll > 0 {
             let more = match (scroll > 0, scroll < max_scroll) {
                 (true, true) => " ↑↓ more ",
@@ -133,15 +151,15 @@ impl Help {
         let areas = Layout::horizontal(constraints).spacing(GAP).split(inner);
         for ((secs, (key_w, desc_w)), at) in cols.iter().zip(&col_ws).zip(areas.iter()) {
             let mut lines = Vec::new();
-            for s in secs.iter() {
+            for (title, bindings) in secs.iter() {
                 if !lines.is_empty() {
                     lines.push(Line::raw(""));
                 }
-                lines.push(Line::styled(s.title.to_string(), theme.header()));
-                for b in s.bindings {
+                lines.push(Line::styled(title.to_string(), theme.header()));
+                for b in bindings.iter() {
                     lines.push(Line::from(vec![
                         Span::styled(format!("{:<key_w$}", b.keys), theme.key()),
-                        Span::styled(ellipsize(b.desc, *desc_w), theme.text()),
+                        Span::styled(ellipsize(&b.label(), *desc_w), theme.text()),
                     ]));
                 }
             }
@@ -158,35 +176,6 @@ pub(crate) fn ellipsize(s: &str, max: usize) -> String {
         out.push_str(crate::symbols::ELLIPSIS);
         out
     }
-}
-
-/// Confirmation dialog. `y`/`Enter` confirms, `n`/`Esc` cancels. Destructive
-/// actions (`danger`) get the error color and name what will be lost in `body`.
-pub fn confirm(f: &mut Frame, area: Rect, theme: &Theme, title: &str, body: &str, yes: &str, danger: bool) {
-    let accent = if danger { theme.err } else { theme.accent };
-    let w = 52.min(area.width.saturating_sub(4));
-    let text_h = (body.chars().count() as u16).div_ceil(w.saturating_sub(6).max(1)) + 1;
-    let r = layout::centered(area, w, text_h + 5);
-    f.render_widget(Clear, r);
-    let block = popup_block(theme, title, accent);
-    let inner = block.inner(r);
-    f.render_widget(block, r);
-    let [text, _, buttons] =
-        Layout::vertical([Constraint::Min(1), Constraint::Length(1), Constraint::Length(1)]).areas(inner);
-    f.render_widget(
-        Paragraph::new(body.to_string())
-            .style(theme.text())
-            .wrap(Wrap { trim: true }),
-        text,
-    );
-    let btn = Line::from(vec![
-        Span::styled(" y ", theme.badge(if danger { Level::Err } else { Level::Info })),
-        Span::styled(format!(" {yes}   "), theme.text()),
-        Span::styled("n", theme.key()),
-        Span::styled(" cancel", theme.muted()),
-    ])
-    .alignment(Alignment::Right);
-    f.render_widget(Paragraph::new(btn), buttons);
 }
 
 /// A short message in the bottom right, above the footer. Disappears on its own:

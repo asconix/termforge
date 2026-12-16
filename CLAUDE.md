@@ -10,6 +10,7 @@ Design system + Rust crate for all of the owner's Ratatui TUIs. The docs in `doc
 ## Rules
 - No colors outside Kvile. Apps and widgets use `Theme` roles, never `Color::Rgb`/named colors (only `theme.rs` maps them).
 - A change to a rule in `docs/` and its code happen together. A new decision gets an ADR in `docs/adr/`.
+- `docs/TUI-KEYBINDING-STANDARD.md` is the interaction standard; `docs/keys.md` says how termforge follows it and where it deviates.
 - Standard keys in `keys.rs` are a contract across apps: don't change a meaning without an ADR and updating `docs/keys.md` + `docs/adoption.md`.
 - Status always has a symbol as well as a color (works with `NO_COLOR`).
 - When building or changing one of the owner's TUIs, follow `docs/adoption.md`.

@@ -6,8 +6,8 @@
 2. Create the theme once: `let theme = Theme::detect();` then apply `--theme`/`--color` flags on top. Keep it in the app state.
 3. Replace every `Color::...` with a role (`theme.err`, `theme.muted()`, ...). See [color.md](color.md).
 4. Replace the frame: `layout::frame`, `widgets::header`, `widgets::footer` (or a [status line](#status-line-and-input)), `widgets::panel`.
-5. Route keys through `keys::expand`, `keys::is_force_quit`, then app keys, then `keys::action`. Remove app bindings that clash with the standard keys.
-6. Add a help section (`&[Section]`) with the app's keys; keep a `widgets::Help` in the app state, route keys to `Help::on_key` while it is open and draw it last with `Help::render`. Keep descriptions short (about 20 characters).
+5. Put all bindings in one `Keymap` ([keys.md](keys.md#the-keymap)) and route keys through `keys::expand`, `keys::is_force_quit`, the open overlay, then `Keymap::resolve`. Add a test that `problems()` is empty. Turn the keyboard protocol on with `Keyboard::enable()`.
+6. Keep a `widgets::Help` in the app state, route keys to `Help::on_key` while it is open and draw it last with `Help::render_keys`. Keep labels short (about 20 characters).
 7. Give every data panel empty, loading and error states.
 8. If the app needs anything outside itself, add the [prerequisites check](#prerequisites-check).
 9. Run the app in all four variants and in `TERMFORGE_COLOR=ansi` and `NO_COLOR=1`.
@@ -67,7 +67,7 @@ Keep `Preflight::new(checks())` in the app state and, if `summary()` gives a tex
 1. Keys: while `preflight.open`, after force quit and before everything else, `outcome = preflight.on_key(&key)`. `Action::Prerequisites` calls `toggle()`.
 2. Event loop: pass `Event::Mouse` to `preflight.on_mouse` while it is open; after each event `preflight.apply(outcome, &mut terminal, checks)?` and `preflight.sync_mouse()?`.
 3. Draw it last: `preflight.render(f, f.area(), &theme)`.
-4. Add `preflight::BINDING` to the app's help section.
+4. Offer `Action::Prerequisites` in the keymap, so it is in the help.
 
 The gallery does exactly this. Checks run at every start: look for files and programs, don't call the network.
 
@@ -95,8 +95,10 @@ To try an unreleased termforge change in an app, patch the dependency to a local
 
 - [ ] No `Color::` outside the theme
 - [ ] `Esc` never quits; `Ctrl-c` always does
-- [ ] Every app key is in the help overlay
-- [ ] Footer shows the focused view's keys, `? help  q quit` on the right
+- [ ] Footer and help are made from the keymap, and `problems()` is empty in a test
+- [ ] `Enter` does the obvious thing; a follow-up action names both parts and has a second key
+- [ ] Destructive actions ask (`Entry::confirm`), and the dialog starts on cancel
+- [ ] No task can be started twice (`StatusLine::try_start`)
 - [ ] One focused panel, accent border
 - [ ] Status always with a symbol
 - [ ] Empty, loading, error states

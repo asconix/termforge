@@ -29,9 +29,10 @@ use ratatui::{
 };
 
 use crate::{
-    Level, Theme, clipboard,
+    Level, Theme, clipboard, keyboard,
     keys::{self, Action, Binding},
     layout, symbols,
+    widgets::hint_spans,
     widgets::overlay::{ellipsize, popup_block},
 };
 
@@ -500,16 +501,18 @@ impl Preflight {
             (0, _) => theme.warn,
             _ => theme.err,
         };
-        let keys = Line::from(vec![
-            Span::styled(" Enter", theme.key()),
-            Span::styled(" run  ", theme.muted()),
-            Span::styled("y", theme.key()),
-            Span::styled(" copy  ", theme.muted()),
-            Span::styled("r", theme.key()),
-            Span::styled(" check again  ", theme.muted()),
-            Span::styled("Esc", theme.key()),
-            Span::styled(" close ", theme.muted()),
-        ]);
+        let mut keys = vec![Span::raw(" ")];
+        keys.extend(hint_spans(
+            theme,
+            &[
+                Binding::new("Enter", "run"),
+                Binding::new("y", "copy"),
+                Binding::new("r", "check again"),
+                Binding::new("Esc", "close"),
+            ],
+        ));
+        keys.push(Span::raw(" "));
+        let keys = Line::from(keys);
         let mut block = popup_block(theme, "Prerequisites", accent).title_bottom(keys.alignment(Alignment::Right));
         if max_scroll > 0 {
             let more = match (scroll > 0, scroll < max_scroll) {
@@ -568,11 +571,13 @@ pub(crate) fn wrap(text: &str, width: usize) -> Vec<String> {
 /// terminal afterwards (`terminal.clear()`).
 pub fn run_in_terminal(command: &str) -> io::Result<ExitStatus> {
     let mut out = io::stdout();
+    let enhanced = keyboard::suspend();
     disable_raw_mode()?;
     execute!(out, LeaveAlternateScreen, Show)?;
     let result = run_shell(command);
     enable_raw_mode()?;
     execute!(out, EnterAlternateScreen)?;
+    keyboard::resume(enhanced)?;
     result
 }
 

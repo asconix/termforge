@@ -13,7 +13,7 @@ cargo run -p gallery        # every element, live. T: variant, c: color depth, ?
 | Path | What |
 |---|---|
 | [`docs/`](docs/README.md) | The design system: principles, color, keys, layout, adoption checklist, decisions |
-| `crates/termforge` | The library: `Theme` (Kvile roles), `keys` (standard key map), `layout`, `widgets`, `preflight` (prerequisites check), `clipboard`, `symbols` |
+| `crates/termforge` | The library: `Theme` (Kvile roles), `keys` (actions, keymap, standard keys), `keyboard` (terminal negotiation), `layout`, `widgets`, `preflight` (prerequisites check), `clipboard`, `symbols` |
 | `crates/gallery` | A demo app that shows every element in every variant and color depth |
 | `tools/gen-palette.mjs` | Generates `palette.rs` from Kvile's `dist/tokens.json` |
 | [`CHANGELOG.md`](CHANGELOG.md) | Releases (git tags) and what apps must change for each |
@@ -42,7 +42,7 @@ status.render(f, fr.footer, &theme, &hints, tick); // a widgets::StatusLine: tas
 // keys
 for key in keys::expand(key) {
     if keys::is_force_quit(&key) { return quit() }
-    match keys::action(&key) { Some(Action::Quit) => ..., Some(Action::Down) => ..., _ => {} }
+    match keymap.resolve(&["hosts", GLOBAL], &key) { Resolved::Action(cmd) => ..., _ => {} }
 }
 ```
 

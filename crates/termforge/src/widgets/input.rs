@@ -1,6 +1,6 @@
 use ratatui::{
     Frame,
-    crossterm::event::{KeyCode, KeyEvent, KeyModifiers},
+    crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers},
     layout::{Alignment, Rect},
     style::{Modifier, Style},
     text::{Line, Span},
@@ -8,7 +8,9 @@ use ratatui::{
 };
 
 use crate::{
-    Level, Theme, layout,
+    Level, Theme,
+    keys::Binding,
+    layout,
     preflight::wrap,
     symbols,
     widgets::overlay::{ellipsize, popup_block},
@@ -108,7 +110,13 @@ impl Input {
         let len = self.chars.len();
         match key.code {
             KeyCode::Esc => return InputEvent::Cancel,
-            KeyCode::Enter => {
+            // Enter, and what submits a form. Not Shift+Enter: nothing here
+            // offers a follow-up. A held key submits once.
+            KeyCode::Enter if key.modifiers.contains(KeyModifiers::SHIFT) => {}
+            KeyCode::Enter | KeyCode::Char('s') if key.code == KeyCode::Enter || ctrl => {
+                if key.kind == KeyEventKind::Repeat {
+                    return InputEvent::None;
+                }
                 let text = self.text().trim().to_owned();
                 if self.note.is_err() {
                     self.refused = true;
@@ -231,9 +239,12 @@ impl Input {
         let level = if self.danger { Level::Err } else { Level::Info };
         let buttons = Line::from(vec![
             Span::styled(" Enter ", theme.badge(level)),
-            Span::styled(format!(" {}   ", self.action), theme.text()),
+            Span::styled(
+                format!(" {}   ", Binding::owned("", self.action.clone()).label()),
+                theme.text(),
+            ),
             Span::styled("Esc", theme.key()),
-            Span::styled(" cancel", theme.muted()),
+            Span::styled(" Cancel", theme.muted()),
         ])
         .alignment(Alignment::Right);
 
@@ -326,6 +337,9 @@ mod tests {
         i.note(Ok("5 lines".into()));
         assert!(draw(&i, 80, 24).contains("→ 5 lines"));
         assert_eq!(press(&mut i, KeyCode::Enter), InputEvent::Submit("5".into()));
+        assert_eq!(ctrl(&mut i, 's'), InputEvent::Submit("5".into()));
+        let shifted = KeyEvent::new(KeyCode::Enter, KeyModifiers::SHIFT);
+        assert_eq!(i.on_key(&shifted), InputEvent::None, "no follow-up is offered");
     }
 
     #[test]
@@ -346,7 +360,7 @@ mod tests {
             .danger();
         let screen = draw(&i, layout::MIN_WIDTH, layout::MIN_HEIGHT);
         assert!(
-            screen.contains("▸ emb") && screen.contains(" Enter  erase   Esc cancel"),
+            screen.contains("▸ emb") && screen.contains(" Enter  Erase   Esc Cancel"),
             "{screen}"
         );
         draw(&i, 10, 4);

@@ -1,6 +1,6 @@
 # 0003: Vim keys and arrows, both always
 
-**Status:** accepted, 2026-12-14
+**Status:** accepted, 2026-12-14; `Ctrl-d` (and `Ctrl-f`) no longer scroll since [ADR 0010](0010-keybinding-standard.md)
 
 **Context.** Existing apps already mix `hjkl` and arrows. Users of these tools mostly know vim, but not everyone does.
 

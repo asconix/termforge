@@ -7,10 +7,10 @@ use ratatui::{
 
 use crate::{
     Level, Theme,
-    keys::Binding,
+    keys::Hints,
     symbols,
     widgets::{
-        chrome::{FOOTER_RIGHT, footer, footer_bar},
+        chrome::{footer, footer_bar, footer_room},
         overlay::{Toast, ellipsize},
     },
 };
@@ -18,7 +18,7 @@ use crate::{
 /// The footer row with feedback: what is running, how far it is, how it ended.
 ///
 /// Keep one in the app state and draw it in place of [`footer`]. A message
-/// takes the place of the hints on the left; `? help  q quit` stays. It only
+/// takes the place of the hints on the left; help and quit stay. It only
 /// reports: whatever needs an answer opens an overlay (`docs/layout.md`).
 ///
 /// ```
@@ -50,6 +50,19 @@ impl StatusLine {
             text: text.into(),
             percent: None,
         });
+    }
+
+    /// Like [`start`](Self::start), but only when nothing runs: otherwise it
+    /// says so and returns false, and the action must not be started again.
+    #[must_use = "false: the task must not start"]
+    pub fn try_start(&mut self, text: impl Into<String>) -> bool {
+        if let Some(task) = &self.task {
+            let text = format!("Still busy: {}", task.text);
+            self.report(Level::Warn, text);
+            return false;
+        }
+        self.start(text);
+        true
     }
 
     /// The running task is at another step ("Connecting…"). Keeps the percentage.
@@ -100,8 +113,9 @@ impl StatusLine {
 
     /// Draws the footer row: the message if there is one, else `hints`.
     /// `tick` advances every ~80 ms.
-    pub fn render(&self, f: &mut Frame, area: Rect, theme: &Theme, hints: &[Binding], tick: u64) {
-        let room = area.width.saturating_sub(FOOTER_RIGHT) as usize;
+    pub fn render<'a>(&self, f: &mut Frame, area: Rect, theme: &Theme, hints: impl Into<Hints<'a>>, tick: u64) {
+        let hints = hints.into();
+        let room = footer_room(area, &hints);
         let (symbol, style, text, percent) = match (self.result(), &self.task) {
             (Some(r), _) => (r.level.symbol(), theme.status(r.level), &r.text, None),
             (None, Some(t)) => (
@@ -120,13 +134,14 @@ impl StatusLine {
             Span::styled(text, theme.text()),
             Span::styled(percent, theme.muted()),
         ]);
-        footer_bar(f, area, theme, line);
+        footer_bar(f, area, theme, line, &hints);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::keys::Binding;
     use ratatui::{Terminal, backend::TestBackend};
     use std::time::{Duration, Instant};
 
@@ -141,17 +156,17 @@ mod tests {
     #[test]
     fn hints_then_task_then_result_then_hints() {
         let mut s = StatusLine::default();
-        assert!(draw(&s, 80).starts_with(" s sort") && !s.active());
+        assert!(draw(&s, 80).starts_with(" s Sort") && !s.active());
         s.start("Copying files…");
         assert!(draw(&s, 80).starts_with(" ⠋ Copying files… "));
         s.progress(1, 3);
         let row = draw(&s, 80);
         assert!(row.contains("Copying files…  33 %"), "{row}");
-        assert!(row.trim_end().ends_with("? help  q quit"), "{row}");
+        assert!(row.trim_end().ends_with("? Help  Ctrl+Q Quit"), "{row}");
         s.finish(Level::Ok, "Copied 3 files");
         assert!(draw(&s, 80).starts_with(" ✓ Copied 3 files") && !s.busy() && s.active());
         s.result.as_mut().unwrap().since = Instant::now().checked_sub(Duration::from_secs(4)).unwrap();
-        assert!(draw(&s, 80).starts_with(" s sort") && !s.active());
+        assert!(draw(&s, 80).starts_with(" s Sort") && !s.active());
     }
 
     #[test]
@@ -162,6 +177,10 @@ mod tests {
         assert!(draw(&s, 80).contains("▲ Skipped a file") && s.busy());
         s.result = None;
         assert!(draw(&s, 80).contains("Indexing…"));
+        assert!(!s.try_start("Indexing…"), "not twice");
+        assert!(draw(&s, 80).contains("▲ Still busy: Indexing…"));
+        s.stop();
+        assert!(s.try_start("Indexing…"));
     }
 
     #[test]
@@ -170,7 +189,10 @@ mod tests {
         s.start("x".repeat(200));
         s.progress(199, 200);
         let row = draw(&s, 60);
-        assert!(row.contains("x…  99 %") && row.contains(" ? help  q quit"), "{row}");
+        assert!(
+            row.contains("x…  99 %") && row.contains(" ? Help  Ctrl+Q Quit"),
+            "{row}"
+        );
         s.progress(5, 0);
         assert!(!draw(&s, 60).contains('%'));
     }

@@ -2,6 +2,17 @@
 
 Releases are git tags (`vX.Y.Z`); apps pin one ([ADR 0004](docs/adr/0004-git-dependency-with-tags.md)). Before 1.0 a minor release may need changes in apps: each entry says which.
 
+## Unreleased
+
+termforge follows the [TUI keybinding standard](docs/TUI-KEYBINDING-STANDARD.md) ([ADR 0010](docs/adr/0010-keybinding-standard.md), [keys.md](docs/keys.md)).
+
+- `keys::Keymap`: one registry for an app's bindings, with contexts, fallbacks, conflict check and user rebinding. Footer and help are made from it. **Apps:** move bindings there; the old `Binding`, `Section` and `keys::action` still work.
+- New keys: `Ctrl+Q`, `Ctrl+R`, `Ctrl+F` beside `q`, `r`, `/`; `Ctrl+S`, `Ctrl+N`, `Ctrl+E`, `Ctrl+D`, `Shift+Enter`, `Ctrl+Enter` for the new actions `Save`, `Create`, `Edit`, `Delete`, `Extended`, `Submit`. **Apps:** `Ctrl+D` and `Ctrl+F` no longer scroll (`{ }`, `PgUp PgDn` do); check own `Ctrl` keys for clashes; add arms where `Action` is matched without `_`.
+- `widgets::Dialog`: named buttons, an action with a follow-up, cancel marked when destructive. **Apps:** replaces `widgets::confirm`, which is gone.
+- `keyboard::Keyboard`: tells `Shift+Enter` from `Enter` where the terminal can. **Apps:** enable it after `ratatui::init()`, drop it before `ratatui::restore()`.
+- `StatusLine::try_start`: refuses a second task while one runs.
+- Labels in footer, help and dialogs start with a capital, and keys are written `Ctrl+S`. **Apps:** tests that compare them need the new text. `Binding` is no longer `Copy`, and `keys::STANDARD_HELP`, `RESERVED` and `AVOID` are gone (`keys::standard()`, `Chord::unusable`).
+
 ## v0.3.0 (2026-12-16)
 
 - `widgets::StatusLine`: the footer row with the running task, its progress and its result ([ADR 0009](docs/adr/0009-status-line-and-input-widgets.md)). **Apps:** draw it in place of `widgets::footer` and report tasks through it; see [adoption.md](docs/adoption.md#status-line-and-input).

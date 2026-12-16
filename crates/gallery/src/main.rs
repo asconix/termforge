@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use ratatui::{
     DefaultTerminal, Frame,
-    crossterm::event::{self, Event, KeyCode, KeyEvent},
+    crossterm::event::{self, Event, KeyCode, KeyEvent, KeyModifiers},
     layout::{Alignment, Constraint, Layout, Rect},
     style::{Modifier, Style},
     symbols::Marker,
@@ -20,29 +20,81 @@ use ratatui::{
 };
 use termforge::{
     Level, Theme,
-    keys::{self, Action, Binding, Section},
+    keyboard::Keyboard,
+    keys::{self, Action, Binding, Context, Entry, GLOBAL, Keymap, Resolved},
     layout,
-    preflight::{self, Check, Outcome, Preflight},
+    preflight::{Check, Outcome, Preflight},
     symbols,
-    widgets::{self, Help, Input, InputEvent, StatusLine, Toast},
+    widgets::{self, Dialog, DialogEvent, Help, Input, InputEvent, StatusLine, Toast},
 };
 
 const VIEWS: [&str; 4] = ["Colors", "Lists", "Data", "States"];
 
-const APP_HELP: &[Section] = &[Section {
-    title: "Gallery",
-    bindings: &[
-        Binding::new("c", "next color depth"),
-        Binding::new("i o w e", "toast: info, ok, warn, error"),
-        Binding::new("d", "dialog: destructive"),
-        Binding::new("a", "dialog: normal"),
-        Binding::new("s", "input: text to enter"),
-        Binding::new("D", "input: typed confirm"),
-        Binding::new("r", "task that ends badly"),
-        Binding::new("x", "cycle panel state"),
-        preflight::BINDING,
-    ],
-}];
+/// Everything a key can do here: the standard actions and the gallery's own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Cmd {
+    Std(Action),
+    NextDepth,
+    Toast(Level),
+    Apply,
+    Connect,
+    AskLines,
+    Erase,
+    PanelState,
+}
+
+/// Each view is a context of its own.
+const CONTEXTS: [Context; 4] = ["colors", "lists", "data", "states"];
+
+/// All keys of the gallery. Footer and help are made from this.
+fn keymap() -> Keymap<Cmd> {
+    use Action::*;
+    let own = |cmd, id, label, keys| Entry::new(cmd, id, label, keys).group("Gallery");
+    // A standard action under the same id: the same keys, shown in the footer.
+    let std = |action, id, label, keys, context| Entry::new(Cmd::Std(action), id, label, keys).context(context);
+    let [colors, lists, data, states] = CONTEXTS;
+    let mut map = Keymap::new(
+        vec![
+            own(Cmd::NextDepth, "next-depth", "next color depth", "c"),
+            own(Cmd::Toast(Level::Info), "toast-info", "info toast", "i").row("toast by level"),
+            own(Cmd::Toast(Level::Ok), "toast-ok", "ok toast", "o").row("toast by level"),
+            own(Cmd::Toast(Level::Warn), "toast-warn", "warning toast", "w").row("toast by level"),
+            own(Cmd::Toast(Level::Err), "toast-err", "error toast", "e").row("toast by level"),
+            own(Cmd::Connect, "connect", "connect to VPN", "v")
+                .context(states)
+                .hint(),
+            std(Delete, "delete", "delete snapshots", "Ctrl+D d", states)
+                .group("Gallery")
+                .hint()
+                .confirm(),
+            own(Cmd::Apply, "apply", "apply", "a").context(states).hint(),
+            own(Cmd::AskLines, "ask-lines", "lines to show", "s")
+                .context(states)
+                .hint(),
+            own(Cmd::Erase, "erase", "erase a host", "D").context(states),
+            own(Cmd::PanelState, "panel-state", "panel state", "x")
+                .context(states)
+                .hint(),
+        ],
+        Cmd::Std,
+    );
+    map.offer(&Cmd::Std(Prerequisites), true);
+    // Standard keys the footer of a view names.
+    for (context, actions, label) in [
+        (colors, &[CycleTheme][..], "theme"),
+        (lists, &[Up, Down], "move"),
+        (lists, &[Toggle], "mark"),
+        (lists, &[Search], "search"),
+        (lists, &[FocusNext], "panel"),
+        (lists, &[Yank], "copy"),
+        (data, &[Toggle], "pause, resume"),
+        (data, &[Increase, Decrease], "gauge"),
+    ] {
+        let actions: Vec<Cmd> = actions.iter().copied().map(Cmd::Std).collect();
+        map.name(context, &actions, label);
+    }
+    map
+}
 
 /// The gallery needs nothing: these show the overlay's states. The fixes only
 /// touch a folder of this run in the temporary directory.
@@ -88,19 +140,28 @@ enum PanelState {
     Error,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Dialog {
+/// What the open dialog is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Question {
     Delete,
     Apply,
+    Connect,
+    /// Connected, but the page didn't open.
+    OpenAgain,
 }
 
 /// Made-up tasks, to show the status line.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Job {
     Delete,
     Apply,
     Refresh,
     Erase,
+    /// The VPN, and whether to open the page once it is up.
+    Connect {
+        open: bool,
+    },
+    OpenPage,
 }
 
 /// What the text in the open input dialog is for.
@@ -123,7 +184,10 @@ struct App {
     preflight: Preflight,
     /// What the prerequisites overlay asked for; the event loop does it.
     outcome: Outcome,
-    dialog: Option<Dialog>,
+    keymap: Keymap<Cmd>,
+    dialog: Option<(Question, Dialog)>,
+    /// The page opens at the second try.
+    tried_page: bool,
     input: Option<(Ask, Input)>,
     status: StatusLine,
     /// The running task and its age in ticks.
@@ -151,7 +215,9 @@ impl App {
             help: Help::default(),
             preflight: Preflight::new(checks()),
             outcome: Outcome::None,
+            keymap: keymap(),
             dialog: None,
+            tried_page: false,
             input: None,
             status: StatusLine::default(),
             job: None,
@@ -200,16 +266,17 @@ impl App {
     }
 
     fn start(&mut self, job: Job) {
-        if self.job.is_some() {
-            return self.status.report(Level::Warn, "Another task is still running");
-        }
-        self.job = Some((job, 0));
-        self.status.start(match job {
+        let text = match job {
             Job::Delete => "Deleting 3 snapshots of borealis…",
             Job::Apply => "Stopping 2 services on fjord…",
             Job::Refresh => "Asking 12 hosts…",
             Job::Erase => "Erasing ember…",
-        });
+            Job::Connect { .. } => "Connecting to Frankfurt…",
+            Job::OpenPage => "Opening the status page…",
+        };
+        if self.status.try_start(text) {
+            self.job = Some((job, 0));
+        }
     }
 
     /// Moves the running task on: with a percentage, in steps, or neither.
@@ -224,6 +291,24 @@ impl App {
             (Job::Refresh, 25) => self
                 .status
                 .finish(Level::Err, "Couldn't reach ember: connection refused"),
+            (Job::Connect { open: false }, 25) => self.status.finish(Level::Ok, "Connected"),
+            // Only now that the connection is there, the page.
+            (Job::Connect { open: true }, 25) => {
+                self.job = Some((Job::OpenPage, 0));
+                return self.status.update("Connected. Opening the status page…");
+            }
+            (Job::OpenPage, 20) if self.tried_page => {
+                self.tried_page = false;
+                self.status.finish(Level::Ok, "Opened the status page");
+            }
+            (Job::OpenPage, 20) => {
+                self.tried_page = true;
+                self.status.finish(Level::Warn, "Connected, but the page didn't open");
+                let dialog = Dialog::new("Page not opened", "Try again")
+                    .body("The VPN is connected, but the status page didn't answer. The connection stays.")
+                    .cancel("Close");
+                self.dialog = Some((Question::OpenAgain, dialog));
+            }
             (Job::Erase, 25) => self.status.finish(Level::Ok, "Erased ember"),
             _ => return,
         }
@@ -264,20 +349,12 @@ impl App {
             return;
         }
         // 2. Overlays swallow keys.
-        if let Some(d) = self.dialog {
-            match key.code {
-                KeyCode::Char('y') | KeyCode::Enter => {
-                    self.dialog = None;
-                    match d {
-                        Dialog::Delete => self.start(Job::Delete),
-                        Dialog::Apply => self.start(Job::Apply),
-                    }
-                }
-                KeyCode::Char('n') | KeyCode::Esc => {
-                    self.dialog = None;
-                    self.status.report(Level::Info, "Cancelled.");
-                }
-                _ => {}
+        if let Some((question, dialog)) = &mut self.dialog {
+            let question = *question;
+            let event = dialog.on_key(&key);
+            if event != DialogEvent::None {
+                self.dialog = None;
+                self.answer(question, event);
             }
             return;
         }
@@ -319,7 +396,7 @@ impl App {
                     q.pop();
                     self.query = q.clone();
                 }
-                KeyCode::Char(c) => {
+                KeyCode::Char(c) if !key.modifiers.contains(KeyModifiers::CONTROL) => {
                     q.push(c);
                     self.query = q.clone();
                     self.jump_match(true, true);
@@ -328,36 +405,14 @@ impl App {
             }
             return;
         }
-        // 3. App keys.
-        match key.code {
-            KeyCode::Char('c') => {
-                let depth = self.theme.depth.next();
-                self.theme = Theme::new(self.theme.variant, depth);
-                self.toast(Level::Info, format!("Color depth: {}", depth.key()));
-                return;
-            }
-            KeyCode::Char('i') => return self.toast(Level::Info, "Synced 12 hosts"),
-            KeyCode::Char('o') => return self.toast(Level::Ok, "Copied to clipboard"),
-            KeyCode::Char('w') => return self.toast(Level::Warn, "cirrus is above 85 % CPU"),
-            KeyCode::Char('e') => return self.toast(Level::Err, "ember: connection refused"),
-            KeyCode::Char('d') => return self.dialog = Some(Dialog::Delete),
-            KeyCode::Char('a') => return self.dialog = Some(Dialog::Apply),
-            KeyCode::Char('s') => return self.ask(Ask::Lines),
-            KeyCode::Char('D') => return self.ask(Ask::Erase),
-            KeyCode::Char('x') => {
-                self.panel_state = match self.panel_state {
-                    PanelState::Data => PanelState::Empty,
-                    PanelState::Empty => PanelState::Loading,
-                    PanelState::Loading => PanelState::Error,
-                    PanelState::Error => PanelState::Data,
-                };
-                return;
-            }
-            _ => {}
-        }
-        // 4. Standard keys.
-        let Some(action) = keys::action(&key) else {
-            return;
+        // 3. The view's keys, then the global ones.
+        let action = match self.keymap.resolve(&[CONTEXTS[self.view], GLOBAL], &key) {
+            Resolved::None => return,
+            Resolved::Disabled(_, why) => return self.status.report(Level::Warn, why),
+            Resolved::Confirm(Cmd::Std(Action::Delete)) => return self.question(Question::Delete),
+            Resolved::Confirm(_) => return,
+            Resolved::Action(Cmd::Std(action)) => action,
+            Resolved::Action(cmd) => return self.own(cmd),
         };
         let n = HOSTS.len();
         match action {
@@ -437,7 +492,75 @@ impl App {
             Action::Increase => self.zoom = (self.zoom + 10).min(100),
             Action::Decrease => self.zoom = self.zoom.saturating_sub(10),
             Action::Reset => self.zoom = 60,
-            Action::Left | Action::Right => {}
+            // Handled before, or not offered.
+            Action::Left
+            | Action::Right
+            | Action::Extended
+            | Action::Submit
+            | Action::Save
+            | Action::Create
+            | Action::Edit
+            | Action::Delete => {}
+        }
+    }
+
+    fn own(&mut self, cmd: Cmd) {
+        match cmd {
+            Cmd::Std(_) => {}
+            Cmd::NextDepth => {
+                let depth = self.theme.depth.next();
+                self.theme = Theme::new(self.theme.variant, depth);
+                self.toast(Level::Info, format!("Color depth: {}", depth.key()));
+            }
+            Cmd::Toast(level) => self.toast(
+                level,
+                match level {
+                    Level::Info => "Synced 12 hosts",
+                    Level::Ok => "Copied to clipboard",
+                    Level::Warn => "cirrus is above 85 % CPU",
+                    Level::Err => "ember: connection refused",
+                },
+            ),
+            Cmd::Apply => self.question(Question::Apply),
+            Cmd::Connect => self.question(Question::Connect),
+            Cmd::AskLines => self.ask(Ask::Lines),
+            Cmd::Erase => self.ask(Ask::Erase),
+            Cmd::PanelState => {
+                self.panel_state = match self.panel_state {
+                    PanelState::Data => PanelState::Empty,
+                    PanelState::Empty => PanelState::Loading,
+                    PanelState::Loading => PanelState::Error,
+                    PanelState::Error => PanelState::Data,
+                }
+            }
+        }
+    }
+
+    fn question(&mut self, question: Question) {
+        let dialog = match question {
+            Question::Delete => Dialog::new("Delete snapshots?", "Delete")
+                .body("3 snapshots of borealis will be deleted. This can't be undone.")
+                .danger(),
+            Question::Apply => Dialog::new("Apply changes?", "Apply").body("Restart 2 services on fjord."),
+            Question::Connect => Dialog::new("Connect to VPN", "Connect")
+                .body("Germany, Frankfurt\n\nConnect to this VPN profile?")
+                .extended("Connect & Open"),
+            Question::OpenAgain => return,
+        };
+        self.dialog = Some((question, dialog));
+    }
+
+    fn answer(&mut self, question: Question, event: DialogEvent) {
+        match (question, event) {
+            (_, DialogEvent::None) => {}
+            (Question::OpenAgain, DialogEvent::Cancel) => self.status.report(Level::Info, "Still connected."),
+            (_, DialogEvent::Cancel) => self.status.report(Level::Info, "Cancelled."),
+            (Question::Delete, _) => self.start(Job::Delete),
+            (Question::Apply, _) => self.start(Job::Apply),
+            (Question::Connect, event) => self.start(Job::Connect {
+                open: event == DialogEvent::Extended,
+            }),
+            (Question::OpenAgain, _) => self.start(Job::OpenPage),
         }
     }
 
@@ -474,36 +597,6 @@ impl App {
             m.iter().rev().copied().find(|&i| i < cur).unwrap_or(*m.last().unwrap())
         };
         self.list.select(Some(next));
-    }
-
-    fn hints(&self) -> Vec<Binding> {
-        match self.view {
-            0 => vec![
-                Binding::new("T", "theme"),
-                Binding::new("c", "depth"),
-                Binding::new("1-4", "views"),
-            ],
-            1 => vec![
-                Binding::new("j k", "move"),
-                Binding::new("Space", "mark"),
-                Binding::new("/", "search"),
-                Binding::new("Tab", "panel"),
-                Binding::new("y", "copy"),
-            ],
-            2 => vec![
-                Binding::new("Space", if self.paused { "resume" } else { "pause" }),
-                Binding::new("+ - =", "gauge"),
-                Binding::new("T", "theme"),
-            ],
-            _ => vec![
-                Binding::new("x", "panel state"),
-                Binding::new("i o w e", "toast"),
-                Binding::new("d", "delete"),
-                Binding::new("a", "apply"),
-                Binding::new("s", "input"),
-                Binding::new("r", "fail"),
-            ],
-        }
     }
 
     // ---------------------------------------------------------------- drawing
@@ -547,37 +640,21 @@ impl App {
                 .map_or(0, |p| p + 1);
             widgets::search_bar(f, fr.footer, &th, q, Some((cur, m.len())));
         } else {
-            self.status.render(f, fr.footer, &th, &self.hints(), self.tick);
+            self.status
+                .render(f, fr.footer, &th, self.keymap.hints(&[CONTEXTS[self.view]]), self.tick);
         }
 
         if let Some(t) = &self.toast {
             t.render(f, fr.body, &th);
         }
-        match self.dialog {
-            Some(Dialog::Delete) => widgets::confirm(
-                f,
-                area,
-                &th,
-                "Delete snapshots?",
-                "3 snapshots of borealis will be deleted. This can't be undone.",
-                "delete",
-                true,
-            ),
-            Some(Dialog::Apply) => widgets::confirm(
-                f,
-                area,
-                &th,
-                "Apply changes?",
-                "Restart 2 services on fjord.",
-                "apply",
-                false,
-            ),
-            None => {}
+        if let Some((_, dialog)) = &self.dialog {
+            dialog.render(f, area, &th);
         }
         if let Some((_, input)) = &self.input {
             input.render(f, area, &th);
         }
-        self.help.render(f, area, &th, APP_HELP);
+        let groups = self.keymap.help(&[CONTEXTS[self.view], GLOBAL]);
+        self.help.render_keys(f, area, &th, &groups);
         self.preflight.render(f, area, &th);
     }
 
@@ -955,7 +1032,7 @@ impl App {
             inner
         };
         let i = panel(f, p1, "Empty", false);
-        widgets::empty(f, i, th, "No snapshots yet", "Press n to take the first one");
+        widgets::empty(f, i, th, "No snapshots yet", "Ctrl+N takes the first one");
         let i = panel(f, p2, "Loading", false);
         widgets::loading(f, i, th, self.tick, "Fetching hosts…");
         let i = panel(f, p3, "Error", false);
@@ -1066,7 +1143,60 @@ fn main() -> std::io::Result<()> {
     // ratatui::init enters the alternate screen and raw mode and installs a panic
     // hook that restores the terminal first, so a crash never leaves it broken.
     let terminal = ratatui::init();
+    // After init and gone before restore: the terminal keeps it per screen.
+    let keyboard = Keyboard::enable();
     let result = run(terminal);
+    drop(keyboard);
     ratatui::restore();
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn press(app: &mut App, code: KeyCode) {
+        app.on_key(KeyEvent::from(code));
+    }
+
+    fn app() -> App {
+        let mut app = App::new();
+        app.preflight.open = false;
+        app.set_view(3);
+        app
+    }
+
+    #[test]
+    fn the_keymap_has_no_problems() {
+        assert_eq!(keymap().problems(), []);
+    }
+
+    #[test]
+    fn a_running_task_is_not_started_twice() {
+        let mut app = app();
+        app.start(Job::Apply);
+        app.run_job();
+        app.start(Job::Delete);
+        assert_eq!(app.job, Some((Job::Apply, 1)));
+    }
+
+    #[test]
+    fn connect_and_open_reports_partial_success_and_offers_a_retry() {
+        let mut app = app();
+        press(&mut app, KeyCode::Char('v'));
+        press(&mut app, KeyCode::Char('o'));
+        assert_eq!(app.job, Some((Job::Connect { open: true }, 0)));
+        (0..45).for_each(|_| app.run_job());
+        assert_eq!(app.dialog.as_ref().map(|d| d.0), Some(Question::OpenAgain));
+        press(&mut app, KeyCode::Enter);
+        assert_eq!(app.job, Some((Job::OpenPage, 0)), "only the page, the VPN is up");
+    }
+
+    #[test]
+    fn delete_asks_and_enter_alone_does_not_delete() {
+        let mut app = app();
+        press(&mut app, KeyCode::Char('d'));
+        press(&mut app, KeyCode::Enter);
+        assert!(app.dialog.is_none() && app.job.is_none());
+    }
 }
