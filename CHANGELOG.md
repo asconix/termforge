@@ -2,7 +2,7 @@
 
 Releases are git tags (`vX.Y.Z`); apps pin one ([ADR 0004](docs/adr/0004-git-dependency-with-tags.md)). Before 1.0 a minor release may need changes in apps: each entry says which.
 
-## Unreleased
+## v0.4.0 (2026-12-16)
 
 termforge follows the [TUI keybinding standard](docs/TUI-KEYBINDING-STANDARD.md) ([ADR 0010](docs/adr/0010-keybinding-standard.md), [keys.md](docs/keys.md)).
 

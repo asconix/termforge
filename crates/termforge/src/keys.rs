@@ -99,7 +99,7 @@ pub fn is_press(key: &KeyEvent) -> bool {
     key.kind == KeyEventKind::Press || key.kind == KeyEventKind::Repeat
 }
 
-/// Splits Alt-<key> into Esc then <key>. Terminals send Alt-x as `ESC x`, so a
+/// Splits `Alt-x` into `Esc` then `x`. Terminals send Alt-x as `ESC x`, so a
 /// quick `Esc` `q` (or one over a slow link) arrives as Alt-q. termforge binds no
 /// Alt keys ([`Chord::unusable`]), so read it as the two keys the user most likely pressed.
 /// Run every key event through this before dispatching.
