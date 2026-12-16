@@ -2,7 +2,7 @@
 
 ## Steps
 
-1. Add the dependency, pinned to the latest tag ([ADR 0004](adr/0004-git-dependency-with-tags.md), [ADR 0006](adr/0006-public-repository-over-https.md)): `termforge = { git = "https://github.com/asconix/termforge.git", tag = "v0.2.0" }`. Nothing else is needed to build it, in CI either.
+1. Add the dependency, pinned to the latest tag ([ADR 0004](adr/0004-git-dependency-with-tags.md), [ADR 0006](adr/0006-public-repository-over-https.md)): `termforge = { git = "https://github.com/asconix/termforge.git", tag = "v0.3.0" }`. Nothing else is needed to build it, in CI either.
 2. Create the theme once: `let theme = Theme::detect();` then apply `--theme`/`--color` flags on top. Keep it in the app state.
 3. Replace every `Color::...` with a role (`theme.err`, `theme.muted()`, ...). See [color.md](color.md).
 4. Replace the frame: `layout::frame`, `widgets::header`, `widgets::footer` (or a [status line](#status-line-and-input)), `widgets::panel`.

@@ -23,7 +23,7 @@ cargo run -p gallery        # every element, live. T: variant, c: color depth, ?
 ```toml
 # Cargo.toml: pinned to a release tag (see CHANGELOG.md)
 [dependencies]
-termforge = { git = "https://github.com/asconix/termforge.git", tag = "v0.2.0" }
+termforge = { git = "https://github.com/asconix/termforge.git", tag = "v0.3.0" }
 ```
 
 termforge is not on crates.io; apps take it from this repository, pinned to a tag ([ADR 0004](docs/adr/0004-git-dependency-with-tags.md), [ADR 0006](docs/adr/0006-public-repository-over-https.md)).
