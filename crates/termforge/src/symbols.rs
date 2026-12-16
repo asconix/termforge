@@ -29,6 +29,12 @@ pub const ELLIPSIS: &str = "…";
 pub const SEP: &str = "·";
 pub const ARROW: &str = "→";
 
+/// Runs a command. Always followed by the word: `▶ run`.
+pub const RUN: &str = "▶";
+/// Copies to the clipboard. The one glyph JetBrains Mono lacks (terminals take
+/// it from a system font), so always followed by the word: `⧉ copy`.
+pub const COPY: &str = "⧉";
+
 /// Braille spinner frames, one per tick (~80 ms).
 pub const SPINNER: [&str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 

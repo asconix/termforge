@@ -2,14 +2,43 @@
 
 ## Steps
 
-1. Add the dependency, pinned to the latest tag ([ADR 0004](adr/0004-git-dependency-with-tags.md), [ADR 0006](adr/0006-public-repository-over-https.md)): `termforge = { git = "https://github.com/asconix/termforge.git", tag = "v0.1.1" }`. Nothing else is needed to build it, in CI either.
+1. Add the dependency, pinned to the latest tag ([ADR 0004](adr/0004-git-dependency-with-tags.md), [ADR 0006](adr/0006-public-repository-over-https.md)): `termforge = { git = "https://github.com/asconix/termforge.git", tag = "v0.2.0" }`. Nothing else is needed to build it, in CI either.
 2. Create the theme once: `let theme = Theme::detect();` then apply `--theme`/`--color` flags on top. Keep it in the app state.
 3. Replace every `Color::...` with a role (`theme.err`, `theme.muted()`, ...). See [color.md](color.md).
 4. Replace the frame: `layout::frame`, `widgets::header`, `widgets::footer`, `widgets::panel`.
 5. Route keys through `keys::expand`, `keys::is_force_quit`, then app keys, then `keys::action`. Remove app bindings that clash with the standard keys.
 6. Add a help section (`&[Section]`) with the app's keys; keep a `widgets::Help` in the app state, route keys to `Help::on_key` while it is open and draw it last with `Help::render`. Keep descriptions short (about 20 characters).
 7. Give every data panel empty, loading and error states.
-8. Run the app in all four variants and in `TERMFORGE_COLOR=ansi` and `NO_COLOR=1`.
+8. If the app needs anything outside itself, add the [prerequisites check](#prerequisites-check).
+9. Run the app in all four variants and in `TERMFORGE_COLOR=ansi` and `NO_COLOR=1`.
+
+## Prerequisites check
+
+List what the app needs in one function. Group by topic, say what each is for, and give a command only if it really fixes the point and is safe to run twice. Choose the command for the platform (`cfg!(target_os = "macos")`).
+
+```rust
+fn checks() -> Vec<Check> {
+    vec![
+        Check::program("Tools", "just")
+            .advice("Runs the project's recipes. Install it with Homebrew.")
+            .fix("brew install just"),
+        Check::new("Access", "SSH key", key.is_file())
+            .detail(key.display().to_string())
+            .advice("Needed to reach the hosts.")
+            .fix("ssh-keygen -t ed25519"),
+        Check::program("Tools", "delta").advice("Colors the diffs.").fix("brew install git-delta").optional(),
+    ]
+}
+```
+
+Keep `Preflight::new(checks())` in the app state and, if `summary()` gives a text, show it as a toast. Then:
+
+1. Keys: while `preflight.open`, after force quit and before everything else, `outcome = preflight.on_key(&key)`. `Action::Prerequisites` calls `toggle()`.
+2. Event loop: pass `Event::Mouse` to `preflight.on_mouse` while it is open; after each event `preflight.apply(outcome, &mut terminal, checks)?` and `preflight.sync_mouse()?`.
+3. Draw it last: `preflight.render(f, f.area(), &theme)`.
+4. Add `preflight::BINDING` to the app's help section.
+
+The gallery does exactly this. Checks run at every start: look for files and programs, don't call the network.
 
 ## Updating termforge in an app
 
@@ -40,5 +69,7 @@ To try an unreleased termforge change in an app, patch the dependency to a local
 - [ ] One focused panel, accent border
 - [ ] Status always with a symbol
 - [ ] Empty, loading, error states
+- [ ] Status line reports, dialogs ask; a dialog for a stopped action fixes the cause and resumes it
+- [ ] Prerequisites checked at start, if there are any; `!` opens them
 - [ ] Below 60×16 shows the too-small screen
 - [ ] Looks right in Natt, Skumring, Dag, Kontrast, ANSI and no color

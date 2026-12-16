@@ -32,10 +32,14 @@
 
 ## Overlays
 
-From bottom to top: toast, dialog, help. Only one of dialog or help at a time.
+From bottom to top: toast, dialog, help, prerequisites. Only one of the last three at a time.
+
+**Status line for what happened, dialog for what needs a decision** ([ADR 0008](adr/0008-status-line-or-dialog.md)). If a message reports something (progress, a result, an error the user can't act on now), it goes in the status line: a toast, or text in place of the footer hints while something runs. If it asks the user what to do next, it is a dialog. No "(press v to connect)" hints in the status line. A light yes/no question that any other key skips may stay there.
 
 - **Help** (`?`, `widgets::Help`): sized to its content, two columns when it's too tall for one, scrolling with the movement keys (and saying "↓ more") when it's still too tall. App sections first, then standard ones. Keep app descriptions short (about 20 characters) so two columns fit 80.
+- **Prerequisites** (`!`, `preflight::Preflight`): opens by itself at start when something required is missing ([ADR 0007](adr/0007-prerequisites-check.md)). Numbered points in groups, each group with its count (`1 of 2`). Met ones are one line; missing ones say what they are for and what to do, then the shell command with `▶ run` and `⧉ copy`. The border has the color of the worst point. Advice is concrete: name the thing, the place and the step ("Create a token under Settings, Access"), not "check your configuration".
 - **Dialog**: max 52 columns, title as a question ("Delete snapshots?"), body says what happens and what is lost, buttons right-aligned (`y delete   n cancel`). Destructive ones use the error color.
+- **Dialog for a stopped action**: the title names what is missing ("VPN required"), the body gives the reason and the current state. The primary key (`Enter`, plus `y` or a fitting letter) fixes the cause and then resumes the action by itself: `v connect and open   n cancel`. `Esc` / `n` cancels and the status line says "Cancelled." If the fix fails, drop the action and report the error in the status line. Background events don't dismiss or reopen the dialog while the fix runs.
 - **Toast**: bottom right of the body. For results of an action ("Copied ember", "Saved"). 3 s for info and ok, 6 s for warn and err. Persistent problems go in the panel itself, not in a toast.
 
 ## Lists and tables
@@ -53,7 +57,7 @@ From bottom to top: toast, dialog, help. Only one of dialog or help at a time.
 - Short and specific. Errors say what failed and why: "Couldn't reach ember: connection refused (10.0.4.17:22)".
 - Timestamps: `2026-12-14 08:41:07` (ISO, local time), relative ("3 min ago") only where recency matters more than the time.
 - Truncate with `…`, never wrap table cells.
-- Glyphs are in `termforge::symbols`: they exist in JetBrains Mono and common system fonts. No Nerd Font icons.
+- Glyphs are in `termforge::symbols`: they exist in JetBrains Mono and common system fonts. No Nerd Font icons. One exception: `⧉` comes from a system font, so the word "copy" always follows it.
 
 ## Motion
 

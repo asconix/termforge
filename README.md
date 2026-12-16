@@ -13,7 +13,7 @@ cargo run -p gallery        # every element, live. T: variant, c: color depth, ?
 | Path | What |
 |---|---|
 | [`docs/`](docs/README.md) | The design system: principles, color, keys, layout, adoption checklist, decisions |
-| `crates/termforge` | The library: `Theme` (Kvile roles), `keys` (standard key map), `layout`, `widgets`, `symbols` |
+| `crates/termforge` | The library: `Theme` (Kvile roles), `keys` (standard key map), `layout`, `widgets`, `preflight` (prerequisites check), `clipboard`, `symbols` |
 | `crates/gallery` | A demo app that shows every element in every variant and color depth |
 | `tools/gen-palette.mjs` | Generates `palette.rs` from Kvile's `dist/tokens.json` |
 | [`CHANGELOG.md`](CHANGELOG.md) | Releases (git tags) and what apps must change for each |
@@ -23,7 +23,7 @@ cargo run -p gallery        # every element, live. T: variant, c: color depth, ?
 ```toml
 # Cargo.toml: pinned to a release tag (see CHANGELOG.md)
 [dependencies]
-termforge = { git = "https://github.com/asconix/termforge.git", tag = "v0.1.1" }
+termforge = { git = "https://github.com/asconix/termforge.git", tag = "v0.2.0" }
 ```
 
 termforge is not on crates.io; apps take it from this repository, pinned to a tag ([ADR 0004](docs/adr/0004-git-dependency-with-tags.md), [ADR 0006](docs/adr/0006-public-repository-over-https.md)).

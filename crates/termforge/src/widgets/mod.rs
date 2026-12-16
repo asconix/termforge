@@ -4,7 +4,7 @@
 //! [`Theme`]: crate::Theme
 
 mod chrome;
-mod overlay;
+pub(crate) mod overlay;
 mod state;
 
 pub use chrome::{footer, header, hint_spans, panel, panel_dense, scrollbar, search_bar, too_small};

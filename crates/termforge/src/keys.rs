@@ -62,6 +62,8 @@ pub enum Action {
     NextView,
     /// `T`: cycle the Kvile variant.
     CycleTheme,
+    /// `!`: the prerequisites check.
+    Prerequisites,
 }
 
 /// Ctrl-C. Check this before anything else.
@@ -130,6 +132,7 @@ pub fn action(key: &KeyEvent) -> Option<Action> {
         KeyCode::Char('[') => PrevView,
         KeyCode::Char(']') => NextView,
         KeyCode::Char('T') => CycleTheme,
+        KeyCode::Char('!') => Prerequisites,
         _ => return None,
     })
 }
@@ -157,6 +160,7 @@ pub const RESERVED: &[&str] = &[
     "1-9",
     "[ ]",
     "T",
+    "!",
     "Ctrl-c",
 ];
 

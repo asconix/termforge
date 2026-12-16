@@ -26,6 +26,7 @@ One key map for every app. It is in `termforge::keys`, so apps match on `Action`
 | `y` | Copy (yank) | Shows a toast saying what was copied |
 | `+ - =` | More, less, reset | Zoom, rate, interval: whatever "amount" the view has |
 | `T` | Next Kvile variant | |
+| `!` | Prerequisites check | In apps that have one. Inside it `Enter` runs the chosen command, `y` copies it, `r` checks again |
 
 ## App keys
 

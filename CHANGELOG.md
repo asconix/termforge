@@ -2,8 +2,12 @@
 
 Releases are git tags (`vX.Y.Z`); apps pin one ([ADR 0004](docs/adr/0004-git-dependency-with-tags.md)). Before 1.0 a minor release may need changes in apps: each entry says which.
 
-## Unreleased
+## v0.2.0 (2026-12-15)
 
+- `preflight`: the prerequisites check at start, an overlay with numbered, grouped points, advice, and shell fixes to run or copy by key or mouse ([ADR 0007](docs/adr/0007-prerequisites-check.md)).
+- `clipboard::copy`.
+- `!` is a standard key (`Action::Prerequisites`). **Apps:** free `!` if it means something else, and add an arm where `Action` is matched without `_`. To add the check, see [adoption.md](docs/adoption.md#prerequisites-check).
+- Docs: status line for what happened, dialog for what needs a decision ([ADR 0008](docs/adr/0008-status-line-or-dialog.md)). **Apps:** turn "press x to fix" hints into a dialog that fixes the cause and resumes the action.
 - Docs: termforge is public; apps fetch it over HTTPS with no access setup ([ADR 0006](docs/adr/0006-public-repository-over-https.md)). Apps on the SSH URL switch to `https://github.com/asconix/termforge.git` and can drop `git-fetch-with-cli` and the CI deploy key.
 
 ## v0.1.1 (2026-12-14)

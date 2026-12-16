@@ -21,7 +21,9 @@ use ratatui::{
 use termforge::{
     Level, Theme,
     keys::{self, Action, Binding, Section},
-    layout, symbols,
+    layout,
+    preflight::{self, Check, Outcome, Preflight},
+    symbols,
     widgets::{self, Help, Toast},
 };
 
@@ -35,8 +37,30 @@ const APP_HELP: &[Section] = &[Section {
         Binding::new("d", "dialog: destructive"),
         Binding::new("a", "dialog: normal"),
         Binding::new("x", "cycle panel state"),
+        preflight::BINDING,
     ],
 }];
+
+/// The gallery needs nothing: these show the overlay's states. The fixes only
+/// touch a folder of this run in the temporary directory.
+fn checks() -> Vec<Check> {
+    let dir = std::env::temp_dir().join(format!("termforge-gallery-{}", std::process::id()));
+    let config = dir.join("config.toml");
+    vec![
+        Check::program("Tools", "git").advice("Reads the repository. Install it from https://git-scm.com."),
+        Check::program("Tools", "termforge-demo")
+            .advice("A made-up program, so this point is always missing. The command only prints a line.")
+            .fix("echo 'This would install termforge-demo.'"),
+        Check::new("Configuration", "config file", config.is_file())
+            .detail(config.display().to_string())
+            .advice("The app reads its hosts from this file. Run the command to create an empty one.")
+            .fix(format!("mkdir -p '{}' && touch '{}'", dir.display(), config.display())),
+        Check::new("Configuration", "API token", false)
+            .detail("not set")
+            .advice("Create a token on the service's website under Settings, then add it to the config file. No command can do this, so there is no button.")
+            .optional(),
+    ]
+}
 
 const HOSTS: [(&str, &str, Level, f64, u64); 12] = [
     ("atlas", "eu-north-1", Level::Ok, 23.4, 412),
@@ -77,6 +101,9 @@ struct App {
     search: Option<String>,
     query: String,
     help: Help,
+    preflight: Preflight,
+    /// What the prerequisites overlay asked for; the event loop does it.
+    outcome: Outcome,
     dialog: Option<Dialog>,
     toast: Option<Toast>,
     paused: bool,
@@ -99,6 +126,8 @@ impl App {
             search: None,
             query: String::new(),
             help: Help::default(),
+            preflight: Preflight::new(checks()),
+            outcome: Outcome::None,
             dialog: None,
             toast: None,
             paused: false,
@@ -164,6 +193,10 @@ impl App {
             }
             return;
         }
+        if self.preflight.open {
+            self.outcome = self.preflight.on_key(&key);
+            return;
+        }
         if self.help.open {
             self.help.on_key(&key);
             return;
@@ -221,6 +254,7 @@ impl App {
         match action {
             Action::Quit => self.quit = true,
             Action::Help => self.help.toggle(),
+            Action::Prerequisites => self.preflight.toggle(),
             Action::Back => {
                 if !self.query.is_empty() {
                     self.query.clear();
@@ -430,6 +464,7 @@ impl App {
             None => {}
         }
         self.help.render(f, area, &th, APP_HELP);
+        self.preflight.render(f, area, &th);
     }
 
     fn draw_colors(&self, f: &mut Frame, area: Rect) {
@@ -891,14 +926,20 @@ fn run(mut terminal: DefaultTerminal) -> std::io::Result<()> {
     while !app.quit {
         terminal.draw(|f| app.draw(f))?;
         let timeout = tick.saturating_sub(last.elapsed());
-        if event::poll(timeout)?
-            && let Event::Key(key) = event::read()?
-            && keys::is_press(&key)
-        {
-            for k in keys::expand(key) {
-                app.on_key(k);
+        if event::poll(timeout)? {
+            match event::read()? {
+                Event::Key(key) if keys::is_press(&key) => {
+                    for k in keys::expand(key) {
+                        app.on_key(k);
+                    }
+                }
+                Event::Mouse(mouse) if app.preflight.open => app.outcome = app.preflight.on_mouse(&mouse),
+                _ => {}
             }
         }
+        let outcome = std::mem::take(&mut app.outcome);
+        app.preflight.apply(outcome, &mut terminal, checks)?;
+        app.preflight.sync_mouse()?;
         if last.elapsed() >= tick {
             app.on_tick();
             last = Instant::now();

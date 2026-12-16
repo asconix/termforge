@@ -17,7 +17,7 @@ use crate::{
     layout,
 };
 
-fn popup_block<'a>(theme: &Theme, title: &'a str, accent: ratatui::style::Color) -> Block<'a> {
+pub(crate) fn popup_block<'a>(theme: &Theme, title: &'a str, accent: ratatui::style::Color) -> Block<'a> {
     Block::bordered()
         .border_type(BorderType::Rounded)
         .border_style(Style::new().fg(accent))
@@ -150,7 +150,7 @@ impl Help {
     }
 }
 
-fn ellipsize(s: &str, max: usize) -> String {
+pub(crate) fn ellipsize(s: &str, max: usize) -> String {
     if s.chars().count() <= max {
         s.to_string()
     } else {
